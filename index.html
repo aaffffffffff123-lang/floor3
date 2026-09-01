@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <!-- 이 페이지는 이미 어두운 화면입니다. 브라우저 야간모드가 흰 종이를 회색으로 뒤집지 않게 합니다. -->
 <meta name="color-scheme" content="dark light">
-<title>컬리 평택센터 3층</title>
+<title>심야물류센터 3층</title>
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;700;900&family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -192,9 +192,9 @@ input[type=range]{width:140px}
 
 /* 벽보 읽기 */
 #btnRead{right:22px;bottom:232px;width:62px;height:62px;font-size:14px;display:none;
-  border-color:#B48CD6;color:#D9BEEF}
+  border-color:#8FB6DC;color:#C3DCF2}
 #btnRead.on{display:block}
-#btnRead:active{background:#5F0080;color:#fff}
+#btnRead:active{background:#1B4F9C;color:#fff}
 #btnRide{right:22px;bottom:308px;width:62px;height:62px;font-size:14px;display:none;
   border-color:#E0AC1B;color:#F0CE72}
 #btnRide.on{display:block}
@@ -317,7 +317,7 @@ input[type=range]{width:140px}
 </div></div>
 
 <div class="panel" id="intro">
-  <h1 class="big">컬리 평택센터<br>3층</h1>
+  <h1 class="big">심야물류센터<br>3층</h1>
   <button class="btn" id="startBtn">근무 시작</button>
 </div>
 
@@ -964,7 +964,7 @@ function buildBeacons() {
 /* ══════════════════════════════════════════════════════════
  * 벽보와 현수막
  * ══════════════════════════════════════════════════════════ */
-var PURPLE = '#5F0080', PURPLE2 = '#8B3FB8';
+var PURPLE = '#1B4F9C', PURPLE2 = '#4A86D8';
 var POSTERS = [
   { tag: '핵심가치 01', title: '좋은 것', quote: '시도에서 시작된다',
     body: '나와 내 가족이 사고 싶은가.\n그 기준 하나로 상품을 고릅니다.\n타협한 적 없습니다.' },
@@ -976,15 +976,15 @@ var POSTERS = [
     body: '희귀 품종도, 소수의 취향도\n존중합니다.\n다른 생각을 환영합니다.' },
   { tag: '핵심가치 05', title: '지속가능성', quote: '내년에도 할 수 있어야 한다',
     body: '친환경 포장재, 생산자와의 상생.\n오래 갈 수 있는 구조를\n설계합니다.' },
-  { tag: 'KURLY WAY 01', title: '원팀', quote: '우리는 서로를\n신뢰하는 원팀입니다',
+  { tag: 'DAWNLY WAY 01', title: '원팀', quote: '우리는 서로를\n신뢰하는 원팀입니다',
     body: '개인의 다름을 존중하되\n하나의 목표 아래 결속합니다.' },
-  { tag: 'KURLY WAY 02', title: '옳은 일', quote: "고객이 원하는 일보다\n고객에게 '옳은' 일을",
+  { tag: 'DAWNLY WAY 02', title: '옳은 일', quote: "고객이 원하는 일보다\n고객에게 '옳은' 일을",
     body: '표면적인 요구를 넘어\n진짜 이로운 것을 제공합니다.' },
-  { tag: 'KURLY WAY 03', title: '실행', quote: '실행만이 성공을 만듭니다',
+  { tag: 'DAWNLY WAY 03', title: '실행', quote: '실행만이 성공을 만듭니다',
     body: '안 되는 99가지 이유보다\n되는 1가지 이유에 집중합니다.\n완벽한 기획보다 빠른 실행.' },
-  { tag: 'KURLY WAY 04', title: '헌신', quote: '투명하게 소통하고\n함께 헌신합니다',
+  { tag: 'DAWNLY WAY 04', title: '헌신', quote: '투명하게 소통하고\n함께 헌신합니다',
     body: '직급과 무관하게 토론하되\n결정된 방향에는\n한마음으로 헌신합니다.' },
-  { tag: 'KURLY WAY 05', title: '데이터', quote: '사실과 데이터를 기반으로',
+  { tag: 'DAWNLY WAY 05', title: '데이터', quote: '사실과 데이터를 기반으로',
     body: '직관이나 감에 의존한 결정을\n지양합니다.\n동선 최적화, 수요 예측.\n객관적 사실만이 기준입니다.' }
 ];
 
@@ -1030,15 +1030,15 @@ function makePoster(def, idx) {
   g.fillStyle = PURPLE; g.fillRect(0, 0, W, 96);
   g.fillStyle = '#fff';
   g.font = 'bold 26px ' + F; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  g.fillText('kurly', 34, 60);
+  g.fillText('dawnly', 34, 60);
   g.font = '15px ' + F;
   g.fillStyle = 'rgba(255,255,255,.75)';
   g.fillText(def.tag, 34, 82);
 
   // 도형
-  g.fillStyle = 'rgba(95,0,128,.08)';
+  g.fillStyle = 'rgba(27,79,156,.08)';
   g.beginPath(); g.arc(W - 60, 190, 96, 0, 6.283); g.fill();
-  g.fillStyle = 'rgba(95,0,128,.13)';
+  g.fillStyle = 'rgba(27,79,156,.13)';
   g.beginPath(); g.arc(W - 24, 132, 44, 0, 6.283); g.fill();
 
   // 제목
@@ -1062,7 +1062,7 @@ function makePoster(def, idx) {
   g.fillStyle = PURPLE; g.fillRect(0, H - 74, W, 74);
   g.fillStyle = 'rgba(255,255,255,.9)';
   g.font = 'bold 17px ' + F;
-  g.fillText('Kurly Way', 34, H - 30);
+  g.fillText('Dawnly Way', 34, H - 30);
   g.textAlign = 'right';
   g.font = '13px ' + F;
   g.fillStyle = 'rgba(255,255,255,.6)';
@@ -1337,7 +1337,7 @@ function makeMapBoard() {
   g.fillStyle = PURPLE; g.fillRect(0, 0, W, 74);
   g.fillStyle = '#fff';
   g.font = 'bold 22px ' + F; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  g.fillText('평택센터 3층 배치도', 28, 45);
+  g.fillText('심야물류센터 3층 배치도', 28, 45);
 
   var nz = ZONE_LETTER.length, ns = SEG_Z.length;
   var x0 = 44, y0 = 132, w = W - 88, h = 372;
@@ -1348,11 +1348,11 @@ function makeMapBoard() {
 
   for (var s = 0; s < ns; s++) {
     for (var z = 0; z < nz; z++) {
-      g.fillStyle = (z % 2) ? '#EDE7F3' : '#F6F3F9';
+      g.fillStyle = (z % 2) ? '#E4EBF5' : '#F3F7FB';
       g.fillRect(cx(z), cy(s), cw - 1.5, ch - 1.5);
     }
   }
-  g.strokeStyle = '#B9A9C9'; g.lineWidth = 2;
+  g.strokeStyle = '#A9BACD'; g.lineWidth = 2;
   for (var s2 = 0; s2 <= ns; s2++) {
     var yy = y0 + s2 * ch - 0.75;
     g.beginPath(); g.moveTo(x0 - 10, yy); g.lineTo(x0 + w + 10, yy); g.stroke();
@@ -1361,9 +1361,9 @@ function makeMapBoard() {
   g.fillStyle = PURPLE; g.font = 'bold 13px ' + F;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (var z2 = 0; z2 < nz; z2++) g.fillText(ZONE_LETTER[z2], cx(z2) + cw / 2 - 0.75, y0 - 16);
-  g.fillStyle = '#6b5f77'; g.font = '12px ' + F;
+  g.fillStyle = '#5f6a77'; g.font = '12px ' + F;
   for (var s3 = 0; s3 < ns; s3++) g.fillText(String(s3 + 1), x0 - 22, cy(s3) + ch / 2);
-  g.font = '10px ' + F; g.fillStyle = '#8d8099';
+  g.font = '10px ' + F; g.fillStyle = '#808999';
   for (var s4 = 0; s4 < ns; s4++) {
     for (var z3 = 0; z3 < nz; z3 += 2) {
       g.fillText(ZONE_LETTER[z3] + (s4 + 1), cx(z3) + cw / 2 - 0.75, cy(s4) + ch / 2);
@@ -1371,19 +1371,19 @@ function makeMapBoard() {
   }
 
   // 창고 안쪽 · 출고 라인
-  g.fillStyle = '#9a8fa6'; g.font = '11px ' + F;
+  g.fillStyle = '#8f99a6'; g.font = '11px ' + F;
   g.fillText('↑  창고 안쪽 · 공파렛트 야적장', x0 + w / 2, y0 - 44);
   g.fillStyle = '#1F7A4C'; g.fillRect(x0, y0 + h + 18, w, 30);
   g.fillStyle = '#fff'; g.font = 'bold 13px ' + F;
   g.fillText('출고 라인 — 지금 서 있는 자리', x0 + w / 2, y0 + h + 34);
 
-  g.textAlign = 'left'; g.fillStyle = '#5a5060'; g.font = '11.5px ' + F;
+  g.textAlign = 'left'; g.fillStyle = '#505a66'; g.font = '11.5px ' + F;
   g.fillText('오더를 다 담으면 이 자리로 돌아옵니다.', 44, H - 108);
   g.fillText('선반 번호는 통로로 들어가며 1번부터,', 44, H - 84);
   g.fillText('안쪽 끝에서 건너 나오며 이어집니다.', 44, H - 64);
   g.fillText('평치는 교차 통로에 있고 31번부터입니다.', 44, H - 44);
 
-  g.strokeStyle = '#d8d2de'; g.lineWidth = 1;
+  g.strokeStyle = '#d2d8de'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(28, H - 128); g.lineTo(W - 28, H - 128); g.stroke();
   return c;
 }
@@ -2066,8 +2066,9 @@ function updateLoafers(dt) {
 /* ══════════════════════════════════════════════════════════
  * 근무 일차 · 채용 제외 명단
  * ══════════════════════════════════════════════════════════ */
-// GAS 웹앱 주소를 넣으면 명단이 공유됩니다. 비워두면 이 기기 안에서만 남습니다.
-var BOARD_URL = '';
+// 앱스스크립트 웹앱을 배포한 뒤 /exec 주소를 여기에 붙이면 명단이 공유됩니다.
+// 비워두면 이 기기 안에서만 남습니다.
+var BOARD_URL = 'https://script.google.com/macros/s/AKfycbzKmIYdOCYXNwXbNzvZWR2mQZk59Hhbpk7le-86VGqwzrgJZYqwGegYmRHcKhQ59fVV/exec';
 
 var DAY = 1;
 var WHO = '';
@@ -2117,24 +2118,37 @@ function mmdd(d) {
 
 var Board = {
   local: [],
+  // 깃허브에서 부르면 CORS 에 막히는 경우가 있어 JSONP 로 받습니다
   list: function (cb) {
     if (!BOARD_URL) { cb(Board.local.slice()); return; }
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; cb(Board.local.slice()); } }, 4000);
-    try {
-      fetch(BOARD_URL + '?mode=list')
-        .then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (done) return; done = true; clearTimeout(t);
-          cb((j && j.rows) ? j.rows : Board.local.slice());
-        })
-        .catch(function () { if (!done) { done = true; clearTimeout(t); cb(Board.local.slice()); } });
-    } catch (e) { done = true; clearTimeout(t); cb(Board.local.slice()); }
+    var done = false, fn = 'boardCb' + Date.now().toString(36);
+    var sc = document.createElement('script');
+    function cleanup() {
+      try { delete window[fn]; } catch (e) { window[fn] = undefined; }
+      if (sc.parentNode) sc.parentNode.removeChild(sc);
+    }
+    function fail() {
+      if (done) return;
+      done = true; cleanup(); cb(Board.local.slice());
+    }
+    window[fn] = function (j) {
+      if (done) return;
+      done = true; cleanup();
+      cb((j && j.rows) ? j.rows : Board.local.slice());
+    };
+    sc.onerror = fail;
+    sc.src = BOARD_URL + (BOARD_URL.indexOf('?') >= 0 ? '&' : '?') +
+             'game=floor3&callback=' + fn + '&t=' + Date.now();
+    document.head.appendChild(sc);
+    setTimeout(fail, 5000);
   },
   send: function (rec, beacon) {
     Board.local.push(rec);
     if (!BOARD_URL) return;
-    var body = JSON.stringify(rec);
+    var body = JSON.stringify({
+      game: 'floor3', day: rec.day, who: rec.who,
+      reason: rec.reason, date: rec.date, ts: rec.ts
+    });
     if (beacon && navigator.sendBeacon) {
       try { navigator.sendBeacon(BOARD_URL, new Blob([body], { type: 'text/plain' })); return; } catch (e) {}
     }
@@ -2713,7 +2727,7 @@ function cleared() {
   // 다음 근무 확정 문자
   $('smsBody').innerHTML =
     '[Web발신]\n' +
-    '"""■■/■■ (■) 평택3팀 항습OB 풀타임 확정자 대상 확인 문자""\n\n' +
+    '"""■■/■■ (■) 안남3팀 항온OB 풀타임 확정자 대상 확인 문자""\n\n' +
     '셔틀탑승 완료 후 """"1""""로\n문자 회신 부탁드립니다.';
 
   padSet('');
