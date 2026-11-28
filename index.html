@@ -281,6 +281,7 @@ input[type=range]{width:140px}
 #yardGuide:not([hidden]){display:flex}#yardBearing{display:inline-block;font:700 19px/1 sans-serif;color:#f0c374}
 #pajiShift[hidden]{display:none}
 #pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
+#mazeFrame{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#000}
 #arcadeFace{position:fixed;z-index:10000;left:calc(4px + env(safe-area-inset-left));top:calc(36px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
 #arcadeFace:active svg{transform:scale(.88)}
@@ -867,7 +868,7 @@ function buildWorld() {
 
   buildRacks(); buildFlats(); buildWalls(); buildWild(); buildStacks();
   buildPosters(); buildMapBoards(); buildBanners(); buildBeacons();
-  buildPajiGate();buildBoxGrid();
+  buildPajiGate();buildMazeGates();buildBoxGrid();
   buildLabelPool(); buildCart();
 }
 
@@ -904,42 +905,78 @@ function rackInstances(geo,mat,parts) {
   for(var i=0;i<parts.length;i++){m.setMatrixAt(i,parts[i][0]);m.setColorAt(i,rackColor.setHex(parts[i][1]));}
   m.frustumCulled=false;return m;
 }
+var UPPER_BEAMS = [5.02, 6.4], RACK_TOP = 7.75, rackLoadGeometry, rackNetGeometry, rackNetMaterial;
 function buildRacks() {
   rackBoxGeometry=new THREE.BoxGeometry(1,1,1);
+  rackLoadGeometry=loadGeometry(3);
+  // Diamond safety netting across the ends of each run, from the picking shelves to the top.
+  var netMap=warehouseSurface(64,64,function(g){
+    g.clearRect(0,0,64,64);g.strokeStyle='rgba(205,212,216,1)';g.lineWidth=3;
+    g.beginPath();g.moveTo(0,0);g.lineTo(64,64);g.moveTo(64,0);g.lineTo(0,64);g.stroke();
+  });
+  netMap.wrapS=netMap.wrapT=THREE.RepeatWrapping;netMap.repeat.set((RACK_HW*2)/.16,(RACK_TOP-.6)/.16);
+  rackNetGeometry=new THREE.PlaneGeometry(RACK_HW*2-.2,RACK_TOP-.6);
+  rackNetMaterial=new THREE.MeshLambertMaterial({map:netMap,color:0x9aa4aa,transparent:true,alphaTest:.35,side:THREE.DoubleSide,depthWrite:false});
   var metal=new THREE.MeshLambertMaterial({color:0xffffff});
   var proxyMaterial=new THREE.MeshLambertMaterial({color:0xbba280});
   for(var block=0;block<BLOCK_X.length;block++)for(var segment=0;segment<SEG_Z.length;segment++){
     var cx=BLOCK_X[block],z0=SEG_Z[segment][0],z1=SEG_Z[segment][1],count=Math.floor((z1-z0)/BAY);
     var end=z0+count*BAY,span=end-z0,mid=(end+z0)/2;
-    var section={group:new THREE.Group(),bound:new THREE.Sphere(new THREE.Vector3(cx,2.6,mid),span/2+2.3)};
-    var frame=[],goods=[];
+    var section={group:new THREE.Group(),bound:new THREE.Sphere(new THREE.Vector3(cx,3.9,mid),span/2+4.2)};
+    var frame=[],goods=[],loads=[],ends=[];
     function part(x,y,z,w,h,d,color,rx){frame.push([rackMatrix(x,y,z,w,h,d,0,rx).clone(),color]);}
     addBox(cx-RACK_HW,z0,cx+RACK_HW,z1);
     for(var row=1;row<=5;row++){
       var deck=rackDeck(row);
-      part(cx,deck-.062,mid,RACK_HW*2-.24,.055,span,0x605c52);
+      part(cx,deck-.062,mid,RACK_HW*2-.24,.055,span,0xb8461b);
       for(var sg=-1;sg<=1;sg+=2){
-        part(cx+sg*(RACK_HW-.072),deck-.040,mid,.115,.175,span,0xc47c34);
-        part(cx+sg*(RACK_HW-.045),deck+.047,mid,.15,.025,span,0xb88b52);
+        part(cx+sg*(RACK_HW-.072),deck-.040,mid,.115,.175,span,0xe2561d);
+        part(cx+sg*(RACK_HW-.045),deck+.047,mid,.15,.025,span,0xd24f1b);
       }
+    }
+    // Reserve levels above the five picking shelves: wrapped pallets on orange beams.
+    for(var lv=0;lv<UPPER_BEAMS.length;lv++)for(var sg2=-1;sg2<=1;sg2+=2){
+      part(cx+sg2*(RACK_HW-.072),UPPER_BEAMS[lv],mid,.115,.15,span,0xe2561d);
+      part(cx+sg2*.3,UPPER_BEAMS[lv],mid,.1,.13,span,0xd24f1b);
     }
     for(var edge=0;edge<=count;edge++){
       var ez=z0+edge*BAY;
       for(var side=-1;side<=1;side+=2){
         var px=cx+side*(RACK_HW-.093);
-        part(px,2.56,ez,.13,5.12,.12,0x3a6682);
+        part(px,RACK_TOP/2,ez,.13,RACK_TOP,.12,0x1f5fcf);
         part(px,.042,ez,.27,.084,.23,0x535b5c);
-        if(edge%3===0 || edge===count)part(px,.21,ez,.175,.33,.18,0x9b834b);
+        // yellow column guard with two black straps on every aisle-facing upright
+        part(px+side*.018,.43,ez,.19,.86,.19,0xf2c014);
+        part(px+side*.018,.24,ez,.2,.05,.2,0x1c1c1c);part(px+side*.018,.66,ez,.2,.05,.2,0x1c1c1c);
       }
       if(edge%2===0||edge===count){
-        // An X brace spans the depth between uprights, visible at each aisle entrance.
-        var width=RACK_HW*2-.23, height=2.06, length=Math.hypot(width,height);
-        for(var dir=-1;dir<=1;dir+=2){
-          rackPose.position.set(cx,1.94,ez);rackPose.scale.set(.059,length,.052);
-          rackPose.rotation.set(0,0,dir*Math.atan2(width,height));rackPose.updateMatrix();
-          frame.push([rackPose.matrix.clone(),0x536878]);
-        }
+        // X braces span the depth between uprights, visible at each aisle entrance.
+        [[.92,2.98],[2.98,5.02],[5.02,7.1]].forEach(function(span2){
+          var width=RACK_HW*2-.23, height=span2[1]-span2[0], length=Math.hypot(width,height);
+          for(var dir=-1;dir<=1;dir+=2){
+            rackPose.position.set(cx,(span2[0]+span2[1])/2,ez);rackPose.scale.set(.059,length,.052);
+            rackPose.rotation.set(0,0,dir*Math.atan2(width,height));rackPose.updateMatrix();
+            frame.push([rackPose.matrix.clone(),0x1f5fcf]);
+          }
+        });
       }
+    }
+    // yellow and black U rail across each end of the run
+    [[z0,-1],[end,1]].forEach(function(e){
+      var rz=e[0]+e[1]*.24,half=RACK_HW-.12,seg=8;
+      for(var q=0;q<seg;q++)part(cx-half+(q+.5)*half*2/seg,.42,rz,half*2/seg,.09,.09,q%2?0x1c1c1c:0xf2c014);
+      [-1,1].forEach(function(s2){part(cx+s2*half,.21,rz,.09,.42,.09,0xf2c014);part(cx+s2*half,.3,rz,.1,.06,.1,0x1c1c1c);part(cx+s2*half,.02,rz,.16,.03,.16,0x535b5c);});
+      addBox(cx-RACK_HW,Math.min(e[0],rz-.06),cx+RACK_HW,Math.max(e[0],rz+.06),true);
+      ends.push(e[0]+e[1]*.07);
+    });
+    for(var k2=0;k2<count;k2++)for(var side2=-1;side2<=1;side2+=2)for(var lv2=0;lv2<UPPER_BEAMS.length;lv2++)for(var slot=-1;slot<=1;slot+=2){
+      var seed=rackSeed({blk:block,seg:segment,idx:k2,side:side2},6+lv2,slot>0?2:4);
+      if(seed%100<11)continue;
+      var px2=cx+side2*(RACK_HW-.66),pz=z0+(k2+.5)*BAY+slot*.71,top=UPPER_BEAMS[lv2]+.075;
+      var tint=seed%3?0x8fbe3a:0x7a2233;
+      part(px2,top+.06,pz,1.0,.12,.98,0x17191a);part(px2,top+.15,pz,1.08,.05,1.08,tint);
+      var h=.9+(seed>>>8)%28*.01;
+      loads.push([px2,top+.17+h/2,pz,1.04,h,1.04,((seed>>>3)%5-2)*.04]);
     }
     for(var k=0;k<count;k++)for(var side=-1;side<=1;side+=2){
       var b={x:cx+side*RACK_HW,z:z0+(k+.5)*BAY,side:side,blk:block,seg:segment,idx:k,
@@ -957,6 +994,12 @@ function buildRacks() {
     section.group.add(rackInstances(rackBoxGeometry,metal,frame));
     section.stock=rackInstances(rackBoxGeometry,proxyMaterial,goods);
     section.rest=section.stock.instanceMatrix.array.slice();
+    var looks=wildTextures(),packed=new THREE.InstancedMesh(rackLoadGeometry,looks.load,loads.length);
+    loads.forEach(function(l,i){packed.setMatrixAt(i,rackMatrix(l[0],l[1],l[2],l[3],l[4],l[5],l[6]));});
+    packed.frustumCulled=false;section.group.add(packed);
+    var net=new THREE.InstancedMesh(rackNetGeometry,rackNetMaterial,ends.length);
+    ends.forEach(function(z,i){net.setMatrixAt(i,rackMatrix(cx,RACK_TOP/2+.3,z,1,1,1));});
+    net.frustumCulled=false;section.group.add(net);
     section.group.add(section.stock);rackSections.push(section);scene.add(section.group);
   }
 }
@@ -1024,6 +1067,126 @@ function buildFlats() {
 /* ── 랙 구역 바깥. 정리 안 된 공간. 여기는 야생입니다. ── */
 // On the yard side of the picking zone. Keep the existing outdoor stock and
 // choose a clear loading bay, with a walkable approach from the cross aisle.
+
+/* ══════════════════════════════════════════════════════════
+ * 파렛트 미로 입구 — 네 야적장마다 하나. 파렛트가 문틀처럼 쌓여 있고 안은 캄캄합니다.
+ * ══════════════════════════════════════════════════════════ */
+var mazeGates = [], mazeFrame = null, mazeFrom = -1, pdaUsedToday = false, mazeAccident = false;
+function buildMazeGates() {
+  var cellW = 6.2, cellD = 6.0, rnd = 4242;
+  function R() { rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; return rnd / 0x7fffffff; }
+  // Four-way plastic pallet: nine legs on three bottom runners, open on every side.
+  var parts = [[1.08, .035, 1.08, 0, .1325, 0]];
+  [-.455, 0, .455].forEach(function (x) {
+    parts.push([.17, .025, 1.08, x, .0125, 0]);
+    [-.455, 0, .455].forEach(function (z) { parts.push([.17, .09, .17, x, .07, z]); });
+  });
+  var pos = [], nor = [], m4 = new THREE.Matrix4();
+  parts.forEach(function (p) {
+    var g = new THREE.BoxGeometry(p[0], p[1], p[2]).toNonIndexed(); m4.makeTranslation(p[3], p[4], p[5]); g.applyMatrix4(m4);
+    pos.push.apply(pos, g.attributes.position.array); nor.push.apply(nor, g.attributes.normal.array);
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  var tints = [0x7A2233, 0x8FBE3A, 0x1E2024], list = [];
+  STACK_ZONES.forEach(function (Z2) {
+    var nx = Math.floor(Z2.w / cellW), nz = Math.floor(Z2.d / cellD);
+    var x0 = Z2.x - (nx * cellW) / 2, z0 = Z2.z - (nz * cellD) / 2, sideways = Math.abs(Z2.x) > Math.abs(Z2.z);
+    var inner = sideways ? Z2.x - Math.sign(Z2.x) * Z2.w / 2 : Z2.z - Math.sign(Z2.z) * Z2.d / 2;
+    var bestI = 0, bestJ = 1, bi = 1e9, bj = 1e9;
+    for (var i = 2; i < nx; i += 3) { var cx = x0 + i * cellW + cellW / 2, sx = sideways ? Math.abs(cx - inner) : Math.abs(cx); if (sx < bi) { bi = sx; bestI = i; } }
+    for (var j = 1; j < nz; j += 3) { var cz = z0 + j * cellD + cellD / 2, sz = sideways ? Math.abs(cz) : Math.abs(cz - inner); if (sz < bj) { bj = sz; bestJ = j; } }
+    var gx = x0 + bestI * cellW + cellW / 2, gz = z0 + bestJ * cellD + cellD / 2;
+    var fx = sideways ? -Math.sign(Z2.x) : 0, fz = sideways ? 0 : -Math.sign(Z2.z);
+    var gate = { x: gx, z: gz, fx: fx, fz: fz, rx: fz, rz: -fx };        // r = the gate's left-right axis
+    mazeGates.push(gate);
+    function world(lx, lz) { return { x: gx + gate.rx * lx + fx * lz, z: gz + gate.rz * lx + fz * lz }; }
+    var yaw = Math.atan2(fx, fz);
+    // Pillars three pallets deep on both sides, and a lintel of pallets over the opening.
+    [-1.75, 1.75].forEach(function (lx) {
+      [0, -1.1, -2.2].forEach(function (lz) {
+        var n = 18 + Math.floor(R() * 9), t = tints[Math.floor(R() * 3)], w = world(lx, lz);
+        for (var k = 0; k < n; k++) list.push([w.x + (R() - .5) * .06, k * .15, w.z + (R() - .5) * .06, yaw + (R() - .5) * .05, R() < .85 ? t : tints[Math.floor(R() * 3)]]);
+      });
+    });
+    [-.6, .6].forEach(function (lx) {
+      [0, -1.1, -2.2].forEach(function (lz) {
+        var w = world(lx, lz), n = 6 + Math.floor(R() * 8);
+        for (var k = 0; k < n; k++) list.push([w.x, 2.62 + k * .15, w.z, yaw + Math.PI / 2 + (R() - .5) * .08, tints[Math.floor(R() * 3)]]);
+      });
+    });
+    // The dark inside.
+    var back = world(0, -2.75), mouth = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 2.62), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    mouth.position.set(back.x, 1.31, back.z); mouth.rotation.y = yaw; scene.add(mouth);
+    var roof = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 2.8), new THREE.MeshBasicMaterial({ color: 0x020203 }));
+    var rc = world(0, -1.35); roof.position.set(rc.x, 2.6, rc.z); roof.rotation.set(Math.PI / 2, 0, -yaw); scene.add(roof);
+    // Collision: the two pillars and the wall behind the dark.
+    [[-2.35, -1.15], [1.15, 2.35]].forEach(function (xs) {
+      var a = world(xs[0], .55), b = world(xs[1], -2.75); addBox(a.x, a.z, b.x, b.z);
+    });
+    var c1 = world(-1.2, -2.75), c2 = world(1.2, -3.3); addBox(c1.x, c1.z, c2.x, c2.z);
+    addLamp(gx + fx * 2.6, 3.4, gz + fz * 2.6, 0x8fa3ba, .42, 6.5);
+  });
+  var mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), list.length), mtx = new THREE.Matrix4(), col = new THREE.Color();
+  list.forEach(function (it, i) { mtx.makeRotationY(it[3]); mtx.setPosition(it[0], it[1], it[2]); mesh.setMatrixAt(i, mtx); mesh.setColorAt(i, col.setHex(it[4])); });
+  mesh.frustumCulled = false; scene.add(mesh);
+}
+function mazeGateAt(x, z) {
+  for (var i = 0; i < mazeGates.length; i++) {
+    var g = mazeGates[i], dx = x - g.x, dz = z - g.z;
+    var lx = dx * g.rx + dz * g.rz, lz = dx * g.fx + dz * g.fz;
+    if (Math.abs(lx) < 1.15 && lz < -.7 && lz > -2.6) return i;
+  }
+  return -1;
+}
+function openMaze(i) {
+  mazeFrom = i; state = 'maze'; resetPads();
+  Snd.hush(); Snd.setHum(0); if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
+  ['btnRide', 'btnPick', 'btnRead', 'pickReticle', 'pickCue', 'safe', 'hint'].forEach(function (id) { $(id).classList.remove('on'); });
+  var pda = !pdaUsedToday && Math.random() < 1 / 3;
+  mazeFrame = document.createElement('iframe');
+  mazeFrame.id = 'mazeFrame'; mazeFrame.title = '공파렛트 야적장';
+  mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=1';
+  document.body.appendChild(mazeFrame); mazeFrame.focus();
+}
+function closeMaze() {
+  if (mazeFrame) { mazeFrame.remove(); mazeFrame = null; }
+  state = 'play'; clock.getDelta(); window.focus();
+  if (Snd.ctx) Snd.ctx.resume().catch(function () {});
+}
+function standAtGate(i) {
+  var g = mazeGates[i];
+  player.x = g.x + g.fx * 2.4; player.z = g.z + g.fz * 2.4;
+  player.yaw = Math.atan2(-g.fx, -g.fz); player.pitch = -0.04; player.speed = player.noise = 0;
+  cart.x = player.x - Math.sin(player.yaw) * 1.45; cart.z = player.z - Math.cos(player.yaw) * 1.45; cart.dir = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw));
+  updatePlayer(0);
+}
+function exitMaze(hadPda) {
+  var others = mazeGates.map(function (_, k) { return k; }).filter(function (k) { return k !== mazeFrom; });
+  var out = others[Math.floor(Math.random() * others.length)];
+  closeMaze(); standAtGate(out);
+  if (hadPda && !pdaUsedToday) {
+    pdaUsedToday = true;
+    if (!assignment && !leftDesk && order && !order.done) {
+      var pending = order.items.slice(order.cur).filter(function (it) { return !it.done; });
+      var remaining = routeSec(pending, player.x, conf(DAY), player.z, dropZone ? dropZone.x : player.x);
+      ORDER_SEC = elapsed + penalty + Math.max(95, Math.min(460, remaining));
+      overCalled = false; overWait = 0; managerCooldown = Math.max(managerCooldown, 6);
+      if (manager && manager.mode === 'chase') { manager.mode = 'search'; manager.age = 0; }
+      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다', 3000);
+      return;
+    }
+  }
+  hint('다른 야적장으로 나왔습니다', 2200);
+}
+function caughtInMaze() {
+  closeMaze(); standAtGate(mazeFrom); mazeAccident = true; endRun('truck');
+}
+window.addEventListener('message', function (e) {
+  if (!mazeFrame || e.source !== mazeFrame.contentWindow || e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'maze-exit' && state === 'maze') exitMaze(e.data.pda === true);
+  else if (e.data.type === 'maze-caught' && state === 'maze') caughtInMaze();
+});
 var pajiGate = null;
 function buildPajiGate(){
   var xs=[21,-21,28,-28,14,-14,35,-35,42,-42];
@@ -1069,17 +1232,278 @@ function buildPajiGate(){
 function inWild(x, z) {
   return (Math.abs(x) > 52 || Math.abs(z) > 84) && Math.abs(x) < 222 && Math.abs(z) < 217;
 }
+/* ══════════════════════════════════════════════════════════
+ * 외곽 소품 — 핸드자키, 롤테이너, 파렛트 적재물, 박스, 파지 묶음, 랩 뭉치.
+ * 같은 모양끼리 인스턴스로 묶고, 40m 칸마다 나눠 화면에 들어오는 칸만 그립니다.
+ * ══════════════════════════════════════════════════════════ */
+var wildChunks = [], wildPallets = [], wildLooks = null;
+
+function partMatrix(x, y, z, rx, ry, rz, sx, sy, sz) {
+  var o = new THREE.Object3D();
+  o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0);
+  o.scale.set(sx || 1, sy || 1, sz || 1); o.updateMatrix();
+  return o.matrix.clone();
+}
+// parts: [geometry, matrix, hex colour]. One vertex-coloured geometry, drawn in one call per chunk.
+function mergeParts(parts) {
+  var pos = [], nor = [], uv = [], col = [], c = new THREE.Color();
+  parts.forEach(function (p) {
+    var g = p[0].index ? p[0].toNonIndexed() : p[0].clone();
+    g.applyMatrix4(p[1]);
+    var P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv ? g.attributes.uv.array : null;
+    c.setHex(p[2] === undefined ? 0xffffff : p[2]);
+    for (var i = 0; i < P.length / 3; i++) {
+      pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
+      uv.push(U ? U[i * 2] : 0, U ? U[i * 2 + 1] : 0); col.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+function boxPart(list, w, h, d, x, y, z, colour, rx, ry, rz) {
+  list.push([new THREE.BoxGeometry(w, h, d), partMatrix(x, y, z, rx, ry, rz), colour]);
+}
+// A tube between two points.
+function tubePart(list, a, b, r, colour, seg) {
+  var s = new THREE.Vector3().fromArray(a), e = new THREE.Vector3().fromArray(b), axis = e.clone().sub(s);
+  var o = new THREE.Object3D(); o.position.copy(s).lerp(e, .5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize()); o.updateMatrix();
+  list.push([new THREE.CylinderGeometry(r, r, axis.length(), seg || 8), o.matrix.clone(), colour]);
+}
+function wheelPart(list, x, y, z, r, w, tyre, hub, axisZ) {
+  var rot = axisZ ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2];
+  list.push([new THREE.CylinderGeometry(r, r, w, 14), partMatrix(x, y, z, rot[0], rot[1], rot[2]), tyre]);
+  list.push([new THREE.CylinderGeometry(r * .5, r * .5, w + .012, 10), partMatrix(x, y, z, rot[0], rot[1], rot[2]), hub]);
+}
+// UV tile per box face. Order: +x, -x, +y, -y, +z, -z. Tile = [u0, v0, u1, v1].
+function tileFaces(geo, tiles) {
+  var uv = geo.attributes.uv;
+  for (var f = 0; f < 6; f++) {
+    var t = tiles[f];
+    for (var i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, t[0] + uv.getX(i) * (t[2] - t[0]), t[1] + uv.getY(i) * (t[3] - t[1]));
+  }
+  return geo;
+}
+
+function wildTextures() {
+  if (wildLooks) return wildLooks;
+  // 랩핑된 적재물: 왼쪽 = 옆면(박스 3열 4단), 오른쪽 = 윗면. 박스 위에 비닐 결과 번들거림을 같이 그립니다.
+  var load = warehouseSurface(512, 256, function (g) {
+    var rnd = surfaceRandom(3307), tones = ['#b48a5c', '#bf9767', '#a98055', '#c4a073', '#b28d63'];
+    function carton(x, y, w, h, top) {
+      g.fillStyle = tones[Math.floor(rnd() * tones.length)]; g.fillRect(x, y, w, h);
+      for (var i = 0; i < 90; i++) { g.fillStyle = rnd() < .5 ? 'rgba(70,48,28,.12)' : 'rgba(250,228,190,.12)'; g.fillRect(x + rnd() * w, y + rnd() * h, 1 + rnd() * 2, 1); }
+      g.strokeStyle = 'rgba(58,40,24,.75)'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      if (top) { g.fillStyle = 'rgba(214,166,90,.85)'; g.fillRect(x, y + h / 2 - 5, w, 10); }
+      else if (rnd() < .55) {
+        g.fillStyle = '#e9e3d0'; g.fillRect(x + w * .55, y + h * .2, w * .34, h * .32);
+        g.fillStyle = '#3b3a33'; for (var k = 0; k < 9; k++) g.fillRect(x + w * .58 + k * 2.4, y + h * .27, 1 + k % 2, h * .14);
+      } else { g.fillStyle = ['#7a3424', '#2d4f6b', '#3e5a2c'][Math.floor(rnd() * 3)]; g.font = 'bold 15px sans-serif'; g.fillText(['생수', '즉석밥', '라면', '세제'][Math.floor(rnd() * 4)], x + 8, y + h * .55); }
+    }
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 3; c++) carton(c * 85.3, r * 64, 85.3, 64, false);
+    for (var r2 = 0; r2 < 3; r2++) for (var c2 = 0; c2 < 3; c2++) carton(256 + c2 * 85.3, r2 * 85.3, 85.3, 85.3, true);
+    // stretch film over everything
+    for (var s = 0; s < 2; s++) {
+      var x0 = s * 256;
+      g.fillStyle = 'rgba(205,222,232,.22)'; g.fillRect(x0, 0, 256, 256);
+      for (var b = 0; b < 14; b++) {
+        var y = rnd() * 256, tilt = (rnd() - .5) * 26;
+        g.fillStyle = 'rgba(236,244,248,' + (.10 + rnd() * .16) + ')';
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + 256, y + tilt); g.lineTo(x0 + 256, y + tilt + 6 + rnd() * 16); g.lineTo(x0, y + 8); g.fill();
+      }
+      for (var h2 = 0; h2 < 7; h2++) {
+        g.strokeStyle = 'rgba(255,255,255,' + (.28 + rnd() * .3) + ')'; g.lineWidth = 1 + rnd() * 1.5;
+        var yy = rnd() * 256; g.beginPath(); g.moveTo(x0 + rnd() * 60, yy); g.quadraticCurveTo(x0 + 128, yy + (rnd() - .5) * 30, x0 + 200 + rnd() * 56, yy + (rnd() - .5) * 20); g.stroke();
+      }
+    }
+  });
+  // 파지 묶음: 왼쪽 = 납작하게 편 박스 윗면 + PP 끈, 오른쪽 위 = 겹겹이 쌓인 골판지 단면 + 끈.
+  var bundle = warehouseSurface(512, 256, function (g) {
+    var rnd = surfaceRandom(9113);
+    g.fillStyle = '#b48c5e'; g.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 2600; i++) { g.fillStyle = rnd() < .5 ? 'rgba(70,48,28,.12)' : 'rgba(250,228,190,.13)'; g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1); }
+    g.strokeStyle = 'rgba(92,66,40,.6)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 82); g.lineTo(256, 80); g.moveTo(0, 176); g.lineTo(256, 178); g.moveTo(128, 0); g.lineTo(126, 256); g.stroke();
+    g.fillStyle = 'rgba(66,80,104,.55)'; g.font = 'bold 26px sans-serif'; g.fillText('↑↑', 150, 140);
+    g.fillStyle = 'rgba(160,55,40,.55)'; g.fillRect(24, 110, 80, 26);
+    g.fillStyle = 'rgba(214,170,98,.8)'; g.fillRect(0, 26, 256, 12); g.fillRect(186, 0, 12, 256);
+    g.fillStyle = 'rgba(236,232,218,.9)'; g.fillRect(140, 196, 62, 40);
+    // PP straps
+    [70, 186].forEach(function (x) { g.fillStyle = '#e9e7df'; g.fillRect(x - 8, 0, 16, 256); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x - 8, 0, 2, 256); g.fillRect(x + 6, 0, 2, 256); });
+    // edge of the stack
+    g.fillStyle = '#9c774c'; g.fillRect(256, 0, 256, 128);
+    for (var y = 0; y < 128; y += 9) {
+      g.fillStyle = '#c9a67a'; g.fillRect(256, y, 256, 2);
+      g.fillStyle = 'rgba(60,40,20,.55)'; for (var x = 256; x < 512; x += 5) g.fillRect(x + (y % 2) * 2, y + 4, 2, 3);
+      g.fillStyle = 'rgba(80,55,30,.4)'; g.fillRect(256, y + 7, 256, 1);
+    }
+    [326, 442].forEach(function (x) { g.fillStyle = '#e9e7df'; g.fillRect(x - 8, 0, 16, 128); });
+    // a single flattened carton, no strap
+    g.fillStyle = '#b8936a'; g.fillRect(256, 128, 256, 128);
+    for (var j = 0; j < 900; j++) { g.fillStyle = rnd() < .5 ? 'rgba(70,48,28,.12)' : 'rgba(250,228,190,.13)'; g.fillRect(256 + rnd() * 256, 128 + rnd() * 128, 1 + rnd() * 2, 1); }
+    g.strokeStyle = 'rgba(92,66,40,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(256, 170); g.lineTo(512, 168); g.moveTo(380, 128); g.lineTo(382, 256); g.stroke();
+    g.fillStyle = 'rgba(214,170,98,.85)'; g.fillRect(256, 206, 256, 10);
+    g.fillStyle = 'rgba(236,232,218,.9)'; g.fillRect(410, 136, 54, 30);
+    g.fillStyle = 'rgba(56,74,104,.5)'; g.font = 'bold 20px sans-serif'; g.fillText('↑↑', 290, 200);
+  });
+  wildLooks = {
+    load: new THREE.MeshLambertMaterial({ map: load }),
+    bundle: new THREE.MeshLambertMaterial({ map: bundle }),
+    tinted: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    film: new THREE.MeshLambertMaterial({ color: 0xe6edf1, emissive: 0x1c2328, transparent: true, opacity: .8 })
+  };
+  return wildLooks;
+}
+function loadGeometry(tiers) {
+  // Side tile shows four tiers; a lower load shows only the top three of them.
+  var v0 = tiers === 4 ? 0 : .25, side = [0, v0, .5, 1], top = [.5, 0, 1, 1];
+  return tileFaces(new THREE.BoxGeometry(1, 1, 1), [side, side, top, top, side, side]);
+}
+function sheetGeometry() {
+  var top = [.5, 0, 1, .5], edge = [.5, .5, .75, .55];
+  return tileFaces(new THREE.BoxGeometry(1, 1, 1), [edge, edge, top, top, edge, edge]);
+}
+function bundleGeometry() {
+  var top = [0, 0, .5, 1], edge = [.5, .5, 1, 1], edgeShort = [.5, .5, .75, 1];
+  return tileFaces(new THREE.BoxGeometry(1, 1, 1), [edgeShort, edgeShort, top, top, edge, edge]);
+}
+// Crumpled stretch film: a jittered, flattened lump.
+function filmLumpGeometry(seed) {
+  var rnd = surfaceRandom(seed), g = new THREE.IcosahedronGeometry(.3, 2), p = g.attributes.position, keep = {};
+  for (var i = 0; i < p.count; i++) {
+    var key = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3);
+    if (!keep[key]) keep[key] = .62 + rnd() * .55;
+    p.setXYZ(i, p.getX(i) * keep[key] * 1.25, p.getY(i) * keep[key] * .62, p.getZ(i) * keep[key]);
+  }
+  g.computeVertexNormals(); g.translate(0, .07, 0);
+  return g;
+}
+// Orange hand pallet jack with a drop-loop handle. Forks point along +z.
+function handJackGeometry() {
+  var L = [], orange = 0xe2701b, dark = 0x23262a, steel = 0xb9bfc4, grip = 0x1b1b1b;
+  [-.19, .19].forEach(function (x) {
+    boxPart(L, .16, .055, 1.12, x, .085, .2, orange);               // fork top
+    boxPart(L, .022, .05, 1.1, x - .07, .06, .2, orange); boxPart(L, .022, .05, 1.1, x + .07, .06, .2, orange);
+    boxPart(L, .14, .03, .12, x, .07, .79, orange, -.35);            // chamfered tip
+    wheelPart(L, x, .036, .64, .034, .1, dark, steel);              // load roller
+    boxPart(L, .03, .05, .5, x, .045, .42, steel, .12);             // push rod
+  });
+  boxPart(L, .54, .12, .17, 0, .12, -.42, orange);                  // back plate
+  L.push([new THREE.CylinderGeometry(.085, .095, .3, 14), partMatrix(0, .33, -.5), orange]);   // pump body
+  L.push([new THREE.CylinderGeometry(.1, .1, .04, 14), partMatrix(0, .49, -.5), orange]);
+  L.push([new THREE.CylinderGeometry(.03, .03, .1, 10), partMatrix(0, .56, -.5), steel]);       // ram
+  boxPart(L, .22, .1, .14, 0, .18, -.56, dark);                    // steering yoke
+  wheelPart(L, -.075, .09, -.56, .09, .05, dark, steel); wheelPart(L, .075, .09, -.56, .09, .05, dark, steel);
+  // handle: shaft leaning back, then the teardrop loop facing the operator
+  var tilt = .32, pivot = [0, .6, -.5], len = .84;
+  var top = [0, pivot[1] + Math.cos(tilt) * len, pivot[2] - Math.sin(tilt) * len];
+  boxPart(L, .07, .08, .08, 0, .6, -.5, orange);
+  tubePart(L, pivot, top, .022, orange, 10);
+  var ring = new THREE.TorusGeometry(.11, .019, 8, 22); ring.scale(1, 1.32, 1);
+  var loopAt = [0, top[1] + Math.cos(tilt) * .135, top[2] - Math.sin(tilt) * .135];
+  L.push([ring, partMatrix(loopAt[0], loopAt[1], loopAt[2], -tilt, 0, 0), grip]);
+  boxPart(L, .03, .05, .03, .06, top[1] - .02, top[2] + .01, steel, -tilt);   // release lever
+  return mergeParts(L);
+}
+// Blue roll cage: back panel, two hinged end gates, red urethane casters.
+// open: 0 = gates closed, 1 = both gates swung out.
+function rollCageGeometry(open) {
+  var L = [], blue = 0x2f7fdc, deep = 0x235fae, red = 0xb8362b, grey = 0x9aa2a8;
+  var W = 1.2, D = .76, H = 1.72, base = .22;
+  boxPart(L, W, .05, D, 0, base, 0, blue);
+  boxPart(L, W + .02, .07, .04, 0, base - .02, D / 2, deep); boxPart(L, W + .02, .07, .04, 0, base - .02, -D / 2, deep);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+    var x = s[0] * (W / 2 - .1), z = s[1] * (D / 2 - .1);
+    boxPart(L, .1, .06, .09, x, base - .06, z, grey);
+    wheelPart(L, x, .075, z, .075, .045, red, grey, true);
+  });
+  // panel lying along local +x from its hinge
+  function panel(width, hx, hz, angle, verticals) {
+    var parts = [];
+    boxPart(parts, .032, H - base, .032, 0, (H + base) / 2, 0, blue);
+    boxPart(parts, .032, H - base - .08, .032, width, (H + base) / 2 - .04, 0, blue);
+    boxPart(parts, width, .034, .032, width / 2, H - .04, 0, blue);
+    [base + .05, base + .52, base + 1.0].forEach(function (y) { boxPart(parts, width, .026, .026, width / 2, y, 0, blue); });
+    for (var i = 1; i < verticals; i++) boxPart(parts, .012, H - base - .06, .012, width * i / verticals, (H + base) / 2, 0, blue);
+    var m = partMatrix(hx, 0, hz, 0, angle, 0);
+    parts.forEach(function (p) { p[1].premultiply(m); L.push(p); });
+  }
+  panel(W - .04, -W / 2 + .02, -D / 2 + .02, 0, 11);                    // back
+  var swing = open ? 1.2 : 0;
+  panel(D - .05, -W / 2 + .02, -D / 2 + .02, -Math.PI / 2 - swing, 7); // left gate, hinged at the back corner
+  panel(D - .05, W / 2 - .02, -D / 2 + .02, -Math.PI / 2 + swing, 7);  // right gate
+  // hinge knuckles
+  [-1, 1].forEach(function (s) { [.55, 1.1, 1.55].forEach(function (y) { boxPart(L, .05, .06, .05, s * (W / 2 - .02), y, -D / 2 + .02, deep); }); });
+  return mergeParts(L);
+}
+
+function scatterChunks(geo, mat, items, tinted) {
+  var bins = new Map(), size = 40, pose = new THREE.Object3D(), colour = new THREE.Color();
+  items.forEach(function (p) {
+    var key = Math.floor(p.x / size) + ',' + Math.floor(p.z / size);
+    if (!bins.has(key)) bins.set(key, []);
+    bins.get(key).push(p);
+  });
+  bins.forEach(function (list) {
+    var mesh = new THREE.InstancedMesh(geo, mat, list.length), cx = 0, cz = 0, r = 0;
+    list.forEach(function (p, i) {
+      pose.position.set(p.x, p.y || 0, p.z); pose.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0, 'YXZ');
+      pose.scale.set(p.sx || 1, p.sy || 1, p.sz || 1); pose.updateMatrix(); mesh.setMatrixAt(i, pose.matrix);
+      if (tinted) mesh.setColorAt(i, colour.setHex(p.c === undefined ? 0xffffff : p.c));
+      cx += p.x; cz += p.z;
+    });
+    cx /= list.length; cz /= list.length;
+    list.forEach(function (p) { r = Math.max(r, Math.hypot(p.x - cx, p.z - cz)); });
+    mesh.name = geo.name || ''; mesh.frustumCulled = false; scene.add(mesh);
+    wildChunks.push({ mesh: mesh, bounds: new THREE.Sphere(new THREE.Vector3(cx, 2, cz), r + 4) });
+  });
+}
+function parcelGeometry() {
+  if (!parcelShape) {
+    parcelShape = new THREE.BoxGeometry(1, 1, 1);
+    var uv = parcelShape.attributes.uv;
+    for (var face = 0; face < 6; face++) {
+      // Long sides, end panels and the top each use a separate printed face.
+      var tile = face === 2 ? [0, .5] : (face === 4 || face === 5 ? [.5, .5] : [0, 0]);
+      for (var i = 0; i < 4; i++) { var j = face * 4 + i; uv.setXY(j, tile[0] + .002 + uv.getX(j) * .496, tile[1] + .004 + uv.getY(j) * .492); }
+    }
+  }
+  return parcelShape;
+}
+// Plain cartons left lying around: grouped by print so each print is one batch.
+function scatterCartons(list) {
+  var byType = [[], [], [], []];
+  list.forEach(function (p, i) { byType[p.t % 4].push(p); });
+  byType.forEach(function (items, t) { if (items.length) scatterChunks(parcelGeometry(), parcelMaterial(t), items, true); });
+}
+function dirt(rnd) { var k = .78 + rnd() * .22; return new THREE.Color(k, k * .97, k * .93).getHex(); }
+
 function buildWild() {
   var rnd = 1234567;
   function R() { rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; return rnd / 0x7fffffff; }
+  var looks = wildTextures();
+  var cartons = [], tall = [], short = [], bundles = [], sheets = [], cagesShut = [], cagesOpen = [], jacks = [];
 
-  var boxM  = new THREE.MeshLambertMaterial({ color: 0x8E6636 });
-  var palM  = new THREE.MeshLambertMaterial({ color: 0x5E4A2E });
-  var wrapM = new THREE.MeshLambertMaterial({ color: 0x7E8F9B, transparent: true, opacity: 0.88 });
-  var steel = new THREE.MeshLambertMaterial({ color: 0x6E767E });
-  var trash = new THREE.MeshLambertMaterial({ color: 0x6B5B45 });
-
-  var boxes = [], pals = [];
+  function onPallet(x, z, yaw, baseY) {
+    // A full load wrapped in film, or a few loose cartons.
+    if (R() < .64) {
+      var four = R() < .55, h = four ? 1.36 + R() * .1 : 1.02 + R() * .08;
+      (four ? tall : short).push({ x: x, y: baseY + h / 2, z: z, ry: yaw, sx: 1.06, sy: h, sz: 1.06 });
+    } else {
+      var tiers = 1 + Math.floor(R() * 2), t = Math.floor(R() * 4);
+      for (var k = 0; k < tiers; k++) for (var a = -1; a <= 1; a += 2) for (var b = -1; b <= 1; b += 2) {
+        if (k && R() < .35) continue;
+        var ox = a * .265, oz = b * .265, c = Math.cos(yaw), s = Math.sin(yaw);
+        cartons.push({ x: x + ox * c + oz * s, y: baseY + .19 + k * .38, z: z - ox * s + oz * c, ry: yaw + (R() - .5) * .08,
+          sx: .5, sy: .37, sz: .5, t: t, c: dirt(R) });
+      }
+    }
+  }
 
   // 파렛트 더미 · 박스 무더기 — 흩어놓지 않고 무리 지어 쌓습니다
   var clusters = [];
@@ -1095,85 +1519,70 @@ function buildWild() {
     if (!inWild(x, z)) { i--; continue; }
     var kind = R();
     if (kind < 0.42) {
-      var n = 1 + Math.floor(R() * 4);
-      for (var k = 0; k < n; k++) pals.push([x, 0.08 + k * 0.15, z]);
-      var h = 0.9 + R() * 1.4;
-      var st = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 1.4), R() < 0.5 ? wrapM : boxM);
-      st.position.set(x, n * 0.15 + h / 2, z);
-      st.rotation.y = R() * 0.5 - 0.25;
-      scene.add(st);
-      addBox(x - 1.35, z - 1.0, x + 1.35, z + 1.0);
+      // 1100×1100 플라스틱 파렛트 몇 장 + 위에 적재물
+      var n = 1 + Math.floor(R() * 3), yaw = R() * 0.5 - 0.25, type = R() < .5 ? 0 : 1;
+      for (var k = 0; k < n; k++) wildPallets.push([x, .095 + k * .19, z, yaw + (R() - .5) * .05, type]);
+      if (R() < .78) onPallet(x, z, yaw, n * .19);
+      addBox(x - .75, z - .75, x + .75, z + .75);
     } else if (kind < 0.72) {
-      var m = 2 + Math.floor(R() * 5);
+      // 테이프·송장 붙은 박스 무더기
+      var m = 2 + Math.floor(R() * 5), floorY = [];
       for (var b = 0; b < m; b++) {
-        var bw = 0.7 + R() * 0.7;
-        var bx = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.5 + R() * 0.3, bw * 0.8), boxM);
-        bx.position.set(x + (R() - 0.5) * 1.6, 0.3 + b * 0.55, z + (R() - 0.5) * 1.6);
-        bx.rotation.y = R() * 1.2;
-        scene.add(bx);
+        var bw = .42 + R() * .3, bh = .28 + R() * .2, bd = .34 + R() * .24;
+        var onTop = b >= 3 && floorY.length, below = onTop ? floorY[b % floorY.length] : null;
+        var px = onTop ? below.x + (R() - .5) * .12 : x + (R() - .5) * 1.6, pz = onTop ? below.z + (R() - .5) * .12 : z + (R() - .5) * 1.6;
+        var py = onTop ? below.top + bh / 2 : bh / 2;
+        var item = { x: px, y: py, z: pz, ry: R() * 1.2, rz: onTop ? (R() - .5) * .06 : 0, sx: bw, sy: bh, sz: bd, t: Math.floor(R() * 4), c: dirt(R) };
+        cartons.push(item);
+        if (!onTop) floorY.push({ x: px, z: pz, top: bh });
       }
       addBox(x - 1.25, z - 1.25, x + 1.25, z + 1.25, true);
     } else if (kind < 0.86) {
-      // 롤테이너
-      var cage = new THREE.Group();
-      var deck = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.09, 0.8), steel);
-      deck.position.y = 0.24; cage.add(deck);
-      [[-0.5, -0.35], [0.5, -0.35], [-0.5, 0.35], [0.5, 0.35]].forEach(function (c) {
-        var post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.5, 0.05), steel);
-        post.position.set(c[0], 1.0, c[1]); cage.add(post);
-      });
-      for (var g2 = 0; g2 < 4; g2++) {
-        var barm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.04, 0.04), steel);
-        barm.position.set(0, 0.45 + g2 * 0.36, -0.35); cage.add(barm);
+      // 롤테이너 — 문이 열린 것에는 펼친 파지가 깔려 있습니다
+      var open = R() < .45, ry = R() * 3.14;
+      (open ? cagesOpen : cagesShut).push({ x: x, y: 0, z: z, ry: ry });
+      if (open) {
+        var cs = Math.cos(ry), sn = Math.sin(ry), layers = 2 + Math.floor(R() * 4);
+        for (var q = 0; q < layers; q++) {
+          var lx = (R() - .5) * .12, lz = .02 + (R() - .5) * .1;
+          sheets.push({ x: x + lx * cs + lz * sn, y: .26 + q * .022, z: z - lx * sn + lz * cs, ry: ry + (R() - .5) * .25,
+            rx: (R() - .5) * .04, sx: 1.08, sy: .018, sz: .66, c: dirt(R) });
+        }
       }
-      cage.position.set(x, 0, z); cage.rotation.y = R() * 3.14;
-      scene.add(cage);
-      addBox(x - 0.8, z - 0.65, x + 0.8, z + 0.65, true);
+      addBox(x - .8, z - .8, x + .8, z + .8, true);
     } else {
-      // 파지 더미
-      for (var t = 0; t < 5; t++) {
-        var fl = new THREE.Mesh(new THREE.BoxGeometry(1.4 + R(), 0.09, 1.0 + R() * 0.6), trash);
-        fl.position.set(x + (R() - 0.5) * 1.2, 0.06 + t * 0.1, z + (R() - 0.5) * 1.2);
-        fl.rotation.y = R() * 1.5;
-        scene.add(fl);
+      // 파지 더미 — 펼친 박스를 PP끈으로 묶은 묶음
+      var count = 2 + Math.floor(R() * 3), base = 0, yaw2 = R() * 3.14;
+      for (var t = 0; t < count; t++) {
+        var h = .16 + R() * .14;
+        bundles.push({ x: x + (R() - .5) * .3, y: base + h / 2, z: z + (R() - .5) * .3, ry: yaw2 + (R() - .5) * .5,
+          rz: (R() - .5) * .04, sx: 1.1 + R() * .25, sy: h, sz: .76 + R() * .2, c: dirt(R) });
+        base += h;
       }
+      for (var l = 0; l < 2; l++) sheets.push({ x: x + (R() - .5) * 2.2, y: .012, z: z + (R() - .5) * 2.2, ry: R() * 3.14,
+        sx: .9 + R() * .4, sy: .016, sz: .6 + R() * .3, c: dirt(R) });
       addBox(x - 1.25, z - 1.15, x + 1.25, z + 1.15, true);
     }
   }
-
-  var pm = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.14, 1.4), palM, pals.length);
-  var d3 = new THREE.Object3D();
-  var palSeen = {};
-  for (var q = 0; q < pals.length; q++) {
-    d3.position.set(pals[q][0], pals[q][1], pals[q][2]);
-    d3.rotation.y = (q % 7) * 0.2;
-    d3.updateMatrix(); pm.setMatrixAt(q, d3.matrix);
-    var pk = Math.round(pals[q][0]) + ',' + Math.round(pals[q][2]);
-    if (!palSeen[pk]) { palSeen[pk] = 1; addBox(pals[q][0] - 1.35, pals[q][2] - 0.95,
-                                                pals[q][0] + 1.35, pals[q][2] + 0.95, true); }
-  }
-  pm.instanceMatrix.needsUpdate = true; pm.frustumCulled = false;
-  scene.add(pm);
 
   // 핸드 자키
   for (var j = 0; j < 34; j++) {
     var jx = (R() * 2 - 1) * 216, jz = (R() * 2 - 1) * 210;
     if (!inWild(jx, jz)) { j--; continue; }
-    var jack = new THREE.Group();
-    var bodyJ = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.5),
-      new THREE.MeshLambertMaterial({ color: 0xC23A2B }));
-    bodyJ.position.set(0, 0.2, -0.62); jack.add(bodyJ);
-    [-0.16, 0.16].forEach(function (fx2) {
-      var fork = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 1.15), steel);
-      fork.position.set(fx2, 0.09, 0.2); jack.add(fork);
-    });
-    var handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.15, 0.07),
-      new THREE.MeshLambertMaterial({ color: 0xC23A2B }));
-    handle.position.set(0, 0.78, -0.78); handle.rotation.x = -0.28; jack.add(handle);
-    jack.position.set(jx, 0, jz); jack.rotation.y = R() * 6.28;
-    scene.add(jack);
-    addBox(jx - 0.4, jz - 0.8, jx + 0.4, jz + 0.8, true);
+    jacks.push({ x: jx, y: 0, z: jz, ry: R() * 6.28 });
+    addBox(jx - 0.5, jz - 0.5, jx + 0.5, jz + 0.5, true);
   }
+
+  var g4 = loadGeometry(4), g3 = loadGeometry(3), gb = bundleGeometry(), gs = rollCageGeometry(0), go = rollCageGeometry(1), gj = handJackGeometry();
+  g4.name = 'load'; g3.name = 'load'; gb.name = 'bundle'; gs.name = 'cage'; go.name = 'cageOpen'; gj.name = 'jack';
+  scatterChunks(g4, looks.load, tall, false);
+  scatterChunks(g3, looks.load, short, false);
+  scatterChunks(gb, looks.bundle, bundles, true);
+  scatterChunks(sheetGeometry(), looks.bundle, sheets, true);
+  scatterChunks(gs, looks.tinted, cagesShut, false);
+  scatterChunks(go, looks.tinted, cagesOpen, false);
+  scatterChunks(gj, looks.tinted, jacks, false);
+  scatterCartons(cartons);
 
   // 저 멀리 몇 개만 켜진 등
   [[-86, -104], [92, 96], [-96, 60], [78, -70], [-150, -160], [150, -150],
@@ -1186,7 +1595,7 @@ function buildWild() {
   });
 }
 
-/* 안개를 무시하고 멀리서도 보이는 표시등. 방향을 잡는 유일한 단서입니다. */
+
 function beacon(x, y, z, color, size, op) {
   var m = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 8),
     new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: op,
@@ -1951,6 +2360,10 @@ function updateYardPalletDetail() {
     b.mesh.visible=d2<180*180 && yardFrustum.intersectsSphere(sphere);
     if(b.mesh.visible)b.mesh.geometry=d2<20*20?yardForms.near:yardForms.far;
   }
+  for(var k=0;k<wildChunks.length;k++){
+    var w=wildChunks[k],c=w.bounds.center,ex=camera.position.x-c.x,ez=camera.position.z-c.z,reach=125+w.bounds.radius;
+    w.mesh.visible=ex*ex+ez*ez<reach*reach && yardFrustum.intersectsSphere(w.bounds);
+  }
 }
 
 function buildStacks() {
@@ -1960,7 +2373,7 @@ function buildStacks() {
   var tints=[0x7A2233,0x8FBE3A,0x1E2024].map(function(hex){return new THREE.Color(hex);});
   var THICK = [0.19, 0.19, 0.115];
   var lists = [[], [], []];
-  var junkM = new THREE.MeshLambertMaterial({ color: 0x7E6440 });
+  var junkCartons = [], filmLumps = [[], [], []];
   var cellW = 6.2, cellD = 6.0;
 
   STACK_ZONES.forEach(function (Z2, zi) {
@@ -1993,14 +2406,11 @@ function buildStacks() {
       var jx = Z2.x + (R() - 0.5) * Z2.w, jz = Z2.z + (R() - 0.5) * Z2.d;
       var kind = R();
       if (kind < 0.55) {
-        var b2 = new THREE.Mesh(new THREE.BoxGeometry(0.6 + R() * 0.5, 0.35, 0.5 + R() * 0.4), junkM);
-        b2.position.set(jx, 0.18, jz);
-        b2.rotation.set(R() * 0.3, R() * 3, R() * 0.25);
-        scene.add(b2);
+        var bh2 = .28 + R() * .16;
+        junkCartons.push({ x: jx, y: bh2 / 2, z: jz, ry: R() * 3, rz: (R() - .5) * .3, sx: .5 + R() * .3, sy: bh2, sz: .4 + R() * .25,
+          t: Math.floor(R() * 4), c: dirt(R) });
       } else if (kind < 0.8) {
-        var w2 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.7),
-          new THREE.MeshLambertMaterial({ color: 0x9BA7B0, transparent: true, opacity: 0.5 }));
-        w2.position.set(jx, 0.03, jz); w2.rotation.y = R() * 3; scene.add(w2);
+        filmLumps[Math.floor(R() * 3)].push({ x: jx, y: 0, z: jz, ry: R() * 6.28, sx: .8 + R() * .7, sy: .8 + R() * .5, sz: .8 + R() * .6 });
       } else {
         var looseType=R()<.5?0:1,yaw=R()*3,roll=R()<.5?.4:0;
         lists[looseType].push([jx,.10+1.15*Math.sin(roll),jz,yaw,.06,roll]);
@@ -2017,6 +2427,9 @@ function buildStacks() {
     }
   });
 
+  wildPallets.forEach(function (p) { lists[p[4]].push([p[0], p[1], p[2], p[3]]); });
+  scatterCartons(junkCartons);
+  filmLumps.forEach(function (list, v) { scatterChunks(filmLumpGeometry(71 + v * 13), wildTextures().film, list, false); });
   buildYardSectors(lists,THICK,tints);
 }
 
@@ -2228,58 +2641,96 @@ var cartParcels = [], parcelLooks = [], parcelShape;
 var parcelInk = ['#2e596c','#865d36','#315b7f','#637145','#71673e','#985033',
                  '#637147','#627a82','#466f6c','#685345','#4e6574','#7a5460'];
 
+// Picking cart from the floor: aluminium pipe frame, handle with a white tray,
+// and four totes hung in two tiers (ivory near the handle, lavender in front).
+var CART_TOTES = [
+  { x: 0, y: .63, z: -.2 }, { x: 0, y: .63, z: .25 },
+  { x: 0, y: .15, z: -.2 }, { x: 0, y: .15, z: .25 }
+];
+function toteMaterials(ivory) {
+  var body = ivory ? '#e9ddb8' : '#a9b0d6', shade = ivory ? '#cdbf98' : '#8d94bd';
+  function wall(slots) {
+    return warehouseSurface(256, 128, function (g) {
+      g.fillStyle = body; g.fillRect(0, 0, 256, 128);
+      g.fillStyle = shade; g.fillRect(0, 0, 256, 16); g.fillRect(0, 30, 256, 4);
+      for (var r = 0; r < 6; r++) { g.fillStyle = shade; g.fillRect(14 + r * 46, 40, 3, 84); }
+      if (slots) for (var k = 0; k < 6; k++) { g.fillStyle = '#2b2a28'; g.fillRect(52 + k * 27, 50, 13, 26); }
+      g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 118, 256, 10);
+      if (slots && ivory) { g.fillStyle = '#f4f2ea'; g.fillRect(196, 84, 48, 30); g.fillStyle = '#222'; for (var b = 0; b < 14; b++) g.fillRect(200 + b * 3, 88, 1 + b % 2, 16); g.font = 'bold 9px monospace'; g.fillText('08206', 204, 112); }
+    });
+  }
+  return { long: new THREE.MeshLambertMaterial({ map: wall(true) }), short: new THREE.MeshLambertMaterial({ map: wall(false) }),
+    floor: new THREE.MeshLambertMaterial({ color: ivory ? 0xd8cba5 : 0x959cc4 }), rim: new THREE.MeshLambertMaterial({ color: 0xf0c51f }) };
+}
+function buildTote(mats) {
+  var t = new THREE.Group(), W = .58, D = .4, H = .3, th = .02;
+  function slab(w, h, d, x, y, z, m) { var s = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); s.position.set(x, y, z); t.add(s); return s; }
+  slab(W - .04, th, D - .04, 0, th / 2, 0, mats.floor);
+  slab(W, H, th, 0, H / 2, D / 2 - th / 2, mats.long); slab(W, H, th, 0, H / 2, -D / 2 + th / 2, mats.long);
+  slab(th, H, D - th * 2, W / 2 - th / 2, H / 2, 0, mats.short); slab(th, H, D - th * 2, -W / 2 + th / 2, H / 2, 0, mats.short);
+  // yellow handle rims on the short ends, and a lip all round
+  [-1, 1].forEach(function (s) { slab(.05, .045, D + .02, s * (W / 2 + .01), H - .02, 0, mats.rim); });
+  slab(W, .02, .03, 0, H - .01, D / 2, mats.long); slab(W, .02, .03, 0, H - .01, -D / 2, mats.long);
+  return t;
+}
 function buildCart() {
   var g = new THREE.Group();
-  var steel = new THREE.MeshPhongMaterial({color:0x929c9b,specular:0x414944,shininess:20});
-  var dark = new THREE.MeshLambertMaterial({color:0x374746});
-  var rubber = new THREE.MeshLambertMaterial({color:0x202724});
-  var unit = new THREE.BoxGeometry(1,1,1), rod = new THREE.CylinderGeometry(1,1,1,10);
-  var frameTubes=[],brackets=[],tires=[],hubs=[],endCaps=[];
-  function bar(list, a, b, radius) {
-    var start=new THREE.Vector3().fromArray(a),end=new THREE.Vector3().fromArray(b);
-    var axis=end.clone().sub(start),pose=new THREE.Object3D();
-    pose.position.copy(start).lerp(end,.5);
-    pose.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis.clone().normalize());
-    pose.scale.set(radius,axis.length(),radius);pose.updateMatrix();list.push(pose.matrix.clone());
+  var alu = new THREE.MeshPhongMaterial({ color: 0xc4cacd, specular: 0x8a9094, shininess: 50 });
+  var sleeve = new THREE.MeshLambertMaterial({ color: 0xd9d9d3 });
+  var joint = new THREE.MeshLambertMaterial({ color: 0x1d1f21 });
+  var tyre = new THREE.MeshLambertMaterial({ color: 0x3a3d40 });
+  var white = new THREE.MeshLambertMaterial({ color: 0xf1f1ec });
+  var rod = new THREE.CylinderGeometry(1, 1, 1, 10), unit = new THREE.BoxGeometry(1, 1, 1);
+  var lists = { alu: [], sleeve: [], joint: [], tyre: [], white: [] };
+  function bar(list, a, b, r) {
+    var s = new THREE.Vector3().fromArray(a), e = new THREE.Vector3().fromArray(b), axis = e.clone().sub(s), pose = new THREE.Object3D();
+    pose.position.copy(s).lerp(e, .5); pose.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize());
+    pose.scale.set(r, axis.length(), r); pose.updateMatrix(); lists[list].push(pose.matrix.clone());
   }
-  function block(list,x,y,z,w,h,d) {
-    var m=new THREE.Matrix4().makeScale(w,h,d);m.setPosition(x,y,z);list.push(m);
+  function block(list, x, y, z, w, h, d) { var m = new THREE.Matrix4().makeScale(w, h, d); m.setPosition(x, y, z); lists[list].push(m); }
+  function batch(geo, mat, name) {
+    var mesh = new THREE.InstancedMesh(geo, mat, lists[name].length);
+    lists[name].forEach(function (mx, i) { mesh.setMatrixAt(i, mx); }); g.add(mesh);
   }
-  function batch(geo,material,matrices) {
-    var mesh=new THREE.InstancedMesh(geo,material,matrices.length);
-    matrices.forEach(function(mx,i){mesh.setMatrixAt(i,mx);});g.add(mesh);
-  }
-  var plate=document.createElement('canvas');plate.width=256;plate.height=256;
-  var p=plate.getContext('2d');p.fillStyle='#566963';p.fillRect(0,0,256,256);
-  p.strokeStyle='#687b71';p.lineWidth=2;
-  for(var i=0;i<16;i++)for(var j=0;j<12;j++){
-    var x=i*16+(j%2)*8,y=j*22;p.beginPath();p.moveTo(x,y+5);p.lineTo(x+5,y);p.stroke();
-  }
-  var surface=new THREE.Mesh(new THREE.BoxGeometry(.91,.072,1.28),
-    new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(plate)}));
-  surface.position.y=.264;g.add(surface);
-  for(var sx of [-1,1]) {
-    var x0=sx*.452;
-    bar(frameTubes,[x0,.25,-.62],[x0,1.005,-.62],.025);
-    bar(frameTubes,[x0,.25,.60],[x0,.49,.60],.021);
-    bar(frameTubes,[x0,.34,-.62],[x0,.34,.60],.018);
-    bar(frameTubes,[x0,.495,-.62],[x0,.495,.60],.014);
-    block(brackets,x0,.247,0,.04,.10,1.32);
-    for(var sz of [-1,1]){
-      var wx=sx*.39,wz=sz*.525;
-      block(brackets,wx,.196,wz,.094,.058,.121);
-      for(var side of [-1,1])block(brackets,wx+side*.042,.142,wz,.014,.094,.088);
-      bar(tires,[wx-.035,.099,wz],[wx+.035,.099,wz],.094);
-      bar(hubs,[wx-.048,.099,wz],[wx+.048,.099,wz],.043);
-    }
-    bar(endCaps,[x0,.97,-.62],[x0,1.014,-.62],.031);
-  }
-  bar(frameTubes,[-.452,.495,.60],[.452,.495,.60],.018);
-  bar(frameTubes,[-.446,1.024,-.623],[.446,1.024,-.623],.025);
-  bar(endCaps,[-.30,1.024,-.623],[.30,1.024,-.623],.035);
-  block(brackets,0,.25,-.63,.91,.082,.058);block(brackets,0,.25,.63,.91,.082,.058);
-  batch(rod,steel,frameTubes);batch(unit,dark,brackets);batch(rod,rubber,tires);
-  batch(rod,steel,hubs);batch(rod,rubber,endCaps);
+  var X = .325, ZR = -.45, ZF = .48, TOP = 1.0;
+  [-1, 1].forEach(function (s) {
+    var x = s * X;
+    bar('alu', [x, .11, ZR], [x, TOP, ZR], .014); bar('alu', [x, .11, ZF], [x, TOP - .02, ZF], .014);
+    block('white', x, TOP + .01, ZF, .036, .04, .036);
+    // side rails the totes hang on, sleeved in grey PVC
+    bar('sleeve', [x, .6, ZR], [x, .6, ZF], .016); bar('sleeve', [x, .13, ZR], [x, .13, ZF], .016);
+    bar('sleeve', [x, .93, ZR], [x, .93, ZF], .015);
+    [[.6, ZR], [.6, ZF], [.13, ZR], [.13, ZF], [.93, ZR], [.93, ZF]].forEach(function (p) { block('joint', x, p[0], p[1], .042, .05, .042); });
+    // pegs that keep the totes from sliding
+    [-.06, .02].forEach(function (z) { bar('alu', [x, .93, z], [x, 1.0, z], .012); block('white', x, 1.005, z, .03, .03, .03); });
+    // swivel casters
+    [ZR, ZF].forEach(function (z) {
+      block('alu', x, .085, z, .05, .03, .05);
+      block('alu', x, .062, z - .02, .012, .05, .05); block('alu', x + .024, .062, z - .02, .006, .05, .05);
+      var w = new THREE.Matrix4().compose(new THREE.Vector3(x, .045, z - .02), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(.045, .03, .045));
+      lists.tyre.push(w);
+    });
+  });
+  bar('sleeve', [-X, .13, ZF], [X, .13, ZF], .015); bar('sleeve', [-X, .13, ZR], [X, .13, ZR], .015);
+  bar('alu', [-X, .6, ZF], [X, .6, ZF], .013);
+  // handle loop behind the rear posts
+  var HZ = -.62;
+  [-1, 1].forEach(function (s) { bar('alu', [s * X * .85, TOP - .03, ZR], [s * X * .85, TOP - .03, HZ], .016); block('joint', s * X * .85, TOP - .03, ZR, .045, .05, .045); });
+  bar('alu', [-X * .85, TOP - .03, HZ], [X * .85, TOP - .03, HZ], .017);
+  [-1, 1].forEach(function (s) { block('alu', s * X * .85, TOP - .03, HZ, .05, .05, .05); });
+  batch(rod, alu, 'alu'); batch(rod, sleeve, 'sleeve'); batch(unit, joint, 'joint'); batch(rod, tyre, 'tyre'); batch(unit, white, 'white');
+  // white tray hanging under the handle, with its notice facing the worker
+  var tray = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .12), white); tray.position.set(0, .86, -.535); g.add(tray);
+  var sign = warehouseSurface(256, 64, function (c) {
+    c.fillStyle = '#f7f7f2'; c.fillRect(0, 0, 256, 64);
+    c.strokeStyle = '#c0392b'; c.lineWidth = 3; c.strokeRect(8, 8, 240, 48);
+    c.fillStyle = '#c0392b'; c.font = 'bold 26px "Malgun Gothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('개인 용품 보관 금지', 128, 33, 226);
+  });
+  var label = new THREE.Mesh(new THREE.PlaneGeometry(.42, .105), new THREE.MeshBasicMaterial({ map: sign, color: 0xd6d6d0 }));
+  label.position.set(0, .85, -.597); label.rotation.y = Math.PI; g.add(label);
+  var ivory = toteMaterials(true), lavender = toteMaterials(false);
+  CART_TOTES.forEach(function (p, i) { var t = buildTote(i % 2 ? lavender : ivory); t.position.set(p.x, p.y, p.z); g.add(t); });
   cart.g = g; scene.add(g);
 }
 
@@ -2305,27 +2756,19 @@ function parcelMaterial(type) {
   parcelLooks[type]=new THREE.MeshLambertMaterial({map:tex});return parcelLooks[type];
 }
 function parcelMesh(type) {
-  if(!parcelShape){
-    parcelShape=new THREE.BoxGeometry(1,1,1);
-    var uv=parcelShape.attributes.uv;
-    for(var face=0;face<6;face++){
-      // Long sides, end panels and the top each use a separate printed face.
-      var tile=face===2?[0,.5]:(face===4||face===5?[.5,.5]:[0,0]);
-      for(var i=0;i<4;i++){var j=face*4+i;uv.setXY(j,tile[0]+.002+uv.getX(j)*.496,tile[1]+.004+uv.getY(j)*.492);}
-    }
-  }
-  return new THREE.Mesh(parcelShape,parcelMaterial(type));
+  return new THREE.Mesh(parcelGeometry(),parcelMaterial(type));
 }
 function addToCart(n) {
   var it=order && order.items[n],type=it?Math.max(0,GOODS.indexOf(it.name)):n%GOODS.length;
-  var slot=cartParcels.length%4,level=Math.floor(cartParcels.length/4);
-  var width=.378+.012*(type%3),h=.177+.022*(type%4),d=.473+.017*(type%3);
-  var below=level?cartParcels[cartParcels.length-4]:null,base=below?below.top:.306;
+  // Fill the upper totes first, two parcels side by side in each.
+  var count=cartParcels.length,tote=CART_TOTES[count%4],side=Math.floor(count/4)%2?.12:-.12,key=(count%4)+':'+side;
+  var width=.2+.012*(type%3),h=.12+.02*(type%4),d=.26+.014*(type%3),base=tote.y+.02;
+  cartParcels.forEach(function(p){if(p.key===key)base=Math.max(base,p.top);});
   var mesh=parcelMesh(type);mesh.scale.set(width,h,d);
-  mesh.position.set(slot%2?.213:-.213,base+h*.5+.26,slot<2?.29:-.265);
-  var tilt=slot%2?.045:-.045;
+  mesh.position.set(tote.x+side,base+h*.5+.26,tote.z);
+  var tilt=side>0?.045:-.045;
   mesh.rotation.z=tilt;cart.g.add(mesh);
-  cartParcels.push({mesh:mesh,type:type,top:base+h,rest:base+h*.5,age:0,tilt:tilt});
+  cartParcels.push({mesh:mesh,type:type,key:key,top:base+h,rest:base+h*.5,age:0,tilt:tilt});
 }
 function settleParcels(dt) {
   cartParcels.forEach(function(p) {
@@ -3698,10 +4141,13 @@ function endRun(kind) {
     else place=inStacks(player.x,player.z)?'공파렛트 야적장':'피킹 구역 외곽 통로';
     $('rType').textContent=onTruck?'차량 간 충돌':'지게차·보행자 접촉';
     $('rDate').textContent=when;$('rPlace').textContent='3층 '+place;
-    $('rCause').textContent=onTruck?'작업자가 야적장에 세워 둔 지게차를 운전하던 중 다른 지게차와 충돌함.'
+    $('rCause').textContent=mazeAccident?'작업자가 공파렛트 적치 더미 사이 통로에 들어갔다가 그 안을 주행하던 지게차와 접촉함.'
+      :onTruck?'작업자가 야적장에 세워 둔 지게차를 운전하던 중 다른 지게차와 충돌함.'
       :'통로에서 작업자와 주행 중인 지게차가 접촉함.';
-    $('rFix').textContent=onTruck?'주차 시 장비 열쇠를 회수하고 운전 승인 여부를 확인한다.'
+    $('rFix').textContent=mazeAccident?'공파렛트 적치 구역 사이 통로의 보행자 출입을 금지하고 출입구를 막는다.'
+      :onTruck?'주차 시 장비 열쇠를 회수하고 운전 승인 여부를 확인한다.'
       :'사고 지점의 보행 동선과 장비 동선을 확인하고 겹치는 구간에 통행 분리 조치를 한다.';
+    mazeAccident=false;
     setTimeout(function () { $('report').classList.remove('hide'); }, 850);
   } else {
     Snd.tone(300, 0.5, 0.25, 'sine');
@@ -4705,11 +5151,13 @@ function tick() {
   if (glLost) return;
   var dt = Math.min(clock.getDelta(), 0.05);
   if (state === 'paji') return;
+  if (state === 'maze') { if (!assignment && !leftDesk) elapsed += dt; return; }
   if (state === 'intercept') {closeOnWorker(dt);updateLamps();renderer.render(scene,camera);return;}
   if (state === 'play') {
     if(!assignment&&!leftDesk)elapsed += dt;
     updatePlayer(dt);
     if(state!=='play')return;
+    if(!riding){var gateHit=mazeGateAt(player.x,player.z);if(gateHit>=0){openMaze(gateHit);return;}}
     settleParcels(dt);
     var nearest = 999;
     for (var i = 0; i < trucks.length; i++) nearest = Math.min(nearest, updateTruck(trucks[i], dt));
@@ -4947,7 +5395,8 @@ function updateRobots(dt) {
 
 function resetRun() {
   if(assignment)closeDesk();
-  leftDesk=false;managerCooldown=0;cart.g.visible=true;
+  leftDesk=false;managerCooldown=0;cart.g.visible=true;pdaUsedToday=false;
+  if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;
   $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
@@ -5069,7 +5518,7 @@ function init() {
     } else {
       if (glLost) $('glReload').hidden = false;
       clock.getDelta();
-      if (Snd.ctx && state !== 'paji') Snd.ctx.resume().catch(function () {});
+      if (Snd.ctx && state !== 'paji' && state !== 'maze') Snd.ctx.resume().catch(function () {});
     }
   });
   // The arcade face leaves through a new tab while a shift is running, so the shift survives.
@@ -5130,7 +5579,7 @@ function init() {
   var departureRecord = null;
   window.addEventListener('pagehide', function () {
     if (lastRec) { saveRecordName(); return; }
-    if ((state === 'play' || state === 'paji' || state === 'dispatch' || state === 'intercept') && elapsed > 30)
+    if ((state === 'play' || state === 'paji' || state === 'maze' || state === 'dispatch' || state === 'intercept') && elapsed > 30)
       departureRecord = mark(DAY, 'quit');
     else if (state === 'over' && !$('clear').classList.contains('hide'))
       departureRecord = mark(DAY + 1, 'noshow');

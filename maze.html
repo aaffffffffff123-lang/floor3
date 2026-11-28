@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#08090a">
+<title>공파렛트 야적장 · 심야물류센터 3층</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050607;color:#e8e6df;font-family:system-ui,"Malgun Gothic",sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+#hint{position:fixed;left:50%;bottom:calc(18% + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:88vw;text-align:center;
+  font:700 clamp(15px,3.8vw,19px)/1.4 system-ui,sans-serif;color:#efe9db;text-shadow:0 2px 10px #000,0 0 3px #000;opacity:0;transition:opacity .4s;pointer-events:none}
+#hint.on{opacity:1}
+#fade{position:fixed;inset:0;background:#000;opacity:1;transition:opacity 1.1s;pointer-events:none}
+#red{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 35%,rgba(120,0,0,.75))}
+#stickBase,#stickKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#stickBase{width:118px;height:118px;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18)}
+#stickKnob{width:52px;height:52px;background:rgba(255,255,255,.26)}
+#pdaMark{position:fixed;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:none;align-items:center;gap:7px;
+  font:700 13px system-ui;color:#bff3c7;background:#0d1a12cc;border:1px solid #6fd58a66;border-radius:4px;padding:6px 10px}
+#pdaMark.on{display:flex}#pdaMark i{width:12px;height:18px;border-radius:2px;background:#79e895;box-shadow:0 0 8px #79e895}
+#reload{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#050607ee;font:600 15px system-ui}
+#reload.on{display:flex}#reload button{font:700 16px system-ui;padding:12px 26px;border-radius:4px;border:1px solid #c9ccd0;background:#eef0f2;color:#14181c}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="red"></div>
+<div id="fade"></div>
+<div id="hint"></div>
+<div id="pdaMark"><i></i>PDA</div>
+<div id="stickBase"></div><div id="stickKnob"></div>
+<div id="reload"><p>화면을 다시 불러와야 합니다</p><button type="button" onclick="location.reload()">다시 열기</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+var params = new URLSearchParams(location.search);
+var DAY = Math.max(1, Math.min(60, parseInt(params.get('day'), 10) || 1));
+var HAS_PDA = params.get('pda') === '1';
+var inFrame = window.parent !== window;
+var parentOrigin = location.protocol === 'file:' ? '*' : location.origin;
+function tell(type, extra) { if (inFrame) window.parent.postMessage(Object.assign({ type: type }, extra || {}), parentOrigin); }
+
+/* ── 미로 — 들어갈 때마다 새로 쌓입니다. 고리를 몇 군데 남겨 도망칠 길이 생기게 합니다. ── */
+var W = 8, H = 8, T = 1.1, CELL = 3;            // 칸마다 타일 3장: 벽 1장 + 통로 2장
+var GW = W * CELL + 1, GH = H * CELL + 1;
+var walls = [];                                    // [y][x] 타일이 벽이면 true
+var seed = (Math.random() * 4294967295) >>> 0;
+function rnd() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+for (var gy = 0; gy < GH; gy++) { walls.push([]); for (var gx = 0; gx < GW; gx++) walls[gy].push(gx % CELL === 0 || gy % CELL === 0); }
+function openBetween(ax, ay, bx, by) {
+  var tx0 = Math.min(ax, bx) * CELL, ty0 = Math.min(ay, by) * CELL;
+  if (ax !== bx) { var x = Math.max(ax, bx) * CELL; for (var k = 1; k < CELL; k++) walls[ay * CELL + k][x] = false; }
+  else { var y = Math.max(ay, by) * CELL; for (var k2 = 1; k2 < CELL; k2++) walls[y][ax * CELL + k2] = false; }
+}
+var link = [];                                     // 칸 사이 연결
+for (var cy = 0; cy < H; cy++) { link.push([]); for (var cx = 0; cx < W; cx++) link[cy].push({ n: false, s: false, e: false, w: false }); }
+(function carve() {
+  var seen = {}, stack = [[0, H - 1]]; seen[0 + ',' + (H - 1)] = true;
+  while (stack.length) {
+    var c = stack[stack.length - 1], opts = [];
+    [[0, -1, 'n', 's'], [0, 1, 's', 'n'], [1, 0, 'e', 'w'], [-1, 0, 'w', 'e']].forEach(function (d) {
+      var nx = c[0] + d[0], ny = c[1] + d[1];
+      if (nx >= 0 && ny >= 0 && nx < W && ny < H && !seen[nx + ',' + ny]) opts.push([nx, ny, d[2], d[3]]);
+    });
+    if (!opts.length) { stack.pop(); continue; }
+    var o = opts[Math.floor(rnd() * opts.length)];
+    link[c[1]][c[0]][o[2]] = true; link[o[1]][o[0]][o[3]] = true; openBetween(c[0], c[1], o[0], o[1]);
+    seen[o[0] + ',' + o[1]] = true; stack.push([o[0], o[1]]);
+  }
+  for (var i = 0; i < 9; i++) {                    // 도망칠 고리
+    var x = Math.floor(rnd() * (W - 1)), y = Math.floor(rnd() * (H - 1));
+    if (rnd() < .5) { if (!link[y][x].e) { link[y][x].e = link[y][x + 1].w = true; openBetween(x, y, x + 1, y); } }
+    else if (!link[y][x].s) { link[y][x].s = link[y + 1][x].n = true; openBetween(x, y, x, y + 1); }
+  }
+})();
+// 기둥 타일: 네 칸이 모두 열린 교차점에는 기둥만 남습니다.
+var START = { x: Math.floor(rnd() * 2) + 3, y: H - 1 }, EXIT = { x: Math.floor(rnd() * W), y: 0 };
+for (var e = 1; e < CELL; e++) { walls[GH - 1][START.x * CELL + e] = false; walls[0][EXIT.x * CELL + e] = false; }
+function tileX(tx) { return (tx - GW / 2 + .5) * T; }
+function tileZ(ty) { return (ty - GH / 2 + .5) * T; }
+function cellPos(c) { return { x: tileX(c.x * CELL + 1.5), z: tileZ(c.y * CELL + 1.5) }; }
+function solid(x, z) {
+  var tx = Math.floor(x / T + GW / 2), ty = Math.floor(z / T + GH / 2);
+  if (tx < 0 || ty < 0 || tx >= GW || ty >= GH) return false;
+  return walls[ty][tx];
+}
+function cellOf(x, z) {
+  return { x: Math.max(0, Math.min(W - 1, Math.floor((x / T + GW / 2) / CELL))), y: Math.max(0, Math.min(H - 1, Math.floor((z / T + GH / 2) / CELL))) };
+}
+function bfs(from, to) {
+  var key = function (c) { return c.x + ',' + c.y; }, prev = {}, q = [from]; prev[key(from)] = null;
+  while (q.length) {
+    var c = q.shift();
+    if (c.x === to.x && c.y === to.y) break;
+    var L = link[c.y][c.x];
+    [[L.n, 0, -1], [L.s, 0, 1], [L.e, 1, 0], [L.w, -1, 0]].forEach(function (d) {
+      if (!d[0]) return; var n = { x: c.x + d[1], y: c.y + d[2] };
+      if (prev[key(n)] === undefined) { prev[key(n)] = c; q.push(n); }
+    });
+  }
+  var path = [], cur = to;
+  if (prev[key(to)] === undefined) return path;
+  while (cur && !(cur.x === from.x && cur.y === from.y)) { path.unshift(cur); cur = prev[key(cur)]; }
+  return path;
+}
+function distCells(a, b) { return bfs(a, b).length; }
+
+/* ── 장면 ── */
+var renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090b);
+scene.fog = new THREE.FogExp2(0x07090b, 0.085);
+var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 34);
+scene.add(new THREE.HemisphereLight(0x5f6f86, 0x14110e, 0.42));
+var torch = new THREE.SpotLight(0xd9e4ff, 1.35, 15, 0.62, 0.65, 1.6);
+camera.add(torch); torch.position.set(0, -0.15, 0); torch.target.position.set(0, -0.35, -1); camera.add(torch.target);
+scene.add(camera);
+
+// Texture canvases stay in CPU memory so a GPU restart does not blank the floor.
+function canvasTex(w, h, paint) {
+  var c = document.createElement('canvas'); c.width = w; c.height = h;
+  paint(c.getContext('2d', { willReadFrequently: true }), w, h);
+  var t = new THREE.CanvasTexture(c); return t;
+}
+var floorTex = canvasTex(256, 256, function (g, w, h) {
+  g.fillStyle = '#4b4f50'; g.fillRect(0, 0, w, h);
+  for (var i = 0; i < 9000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(20,22,24,.18)' : 'rgba(150,156,160,.12)'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  g.strokeStyle = 'rgba(25,26,28,.45)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h);
+  g.fillStyle = 'rgba(30,22,14,.35)'; for (var k = 0; k < 6; k++) { g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 20 + Math.random() * 30, 8 + Math.random() * 12, Math.random() * 3, 0, 7); g.fill(); }
+});
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(GW / 3, GH / 3);
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(GW * T + 30, GH * T + 30), new THREE.MeshLambertMaterial({ map: floorTex }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+
+// A plastic pallet: top deck, three runners with the fork openings between them, and a bottom deck.
+function palletGeometry() {
+  // Four-way plastic pallet on nine legs: the fork openings go through on all four sides.
+  var parts = [[1.08, .04, 1.08, 0, .13, 0]];
+  [-.455, 0, .455].forEach(function (x) {
+    [-.455, 0, .455].forEach(function (z) { parts.push([.17, .11, .17, x, .055, z]); });
+  });
+  var pos = [], nor = [], m = new THREE.Matrix4();
+  parts.forEach(function (p) {
+    var g = new THREE.BoxGeometry(p[0], p[1], p[2]).toNonIndexed(); m.makeTranslation(p[3], p[4], p[5]); g.applyMatrix4(m);
+    pos.push.apply(pos, g.attributes.position.array); nor.push.apply(nor, g.attributes.normal.array);
+  });
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return geo;
+}
+var palletGeo = palletGeometry();
+var palletMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+var TINTS = [0x7A2233, 0x8FBE3A, 0x1E2024, 0x6c1d2c, 0x7fae33];
+var STEP = 0.15;
+// Columns are chunked by row so whole rows behind the camera drop out.
+(function buildWalls() {
+  var chunks = {}, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), col = new THREE.Color();
+  for (var ty = 0; ty < GH; ty++) for (var tx = 0; tx < GW; tx++) {
+    if (!walls[ty][tx]) continue;
+    var along = (ty % CELL === 0) ? 0 : Math.PI / 2;               // fork openings face the corridor
+    var n = 14 + Math.floor(rnd() * 10), tint = TINTS[Math.floor(rnd() * TINTS.length)], ck = Math.floor(ty / 6) + '_' + Math.floor(tx / 6);
+    if (!chunks[ck]) chunks[ck] = [];
+    for (var k = 0; k < n; k++) {
+      var t = rnd() < .85 ? tint : TINTS[Math.floor(rnd() * TINTS.length)];
+      chunks[ck].push([tileX(tx) + (rnd() - .5) * .07, k * STEP, tileZ(ty) + (rnd() - .5) * .07, along + (rnd() - .5) * .06, t]);
+    }
+  }
+  Object.keys(chunks).forEach(function (k) {
+    // Each block of columns gets its own bounds so blocks out of view are skipped.
+    var list = chunks[k], geo = palletGeo.clone(), mx = 0, mz = 0;
+    list.forEach(function (it) { mx += it[0]; mz += it[2]; }); mx /= list.length; mz /= list.length;
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, 2, mz), 6.2);
+    var mesh = new THREE.InstancedMesh(geo, palletMat, list.length);
+    list.forEach(function (it, i) {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it[3]); p.set(it[0], it[1], it[2]); mtx.compose(p, q, s);
+      mesh.setMatrixAt(i, mtx); mesh.setColorAt(i, col.setHex(it[4]));
+    });
+    scene.add(mesh);
+  });
+})();
+
+// Light comes in from the yard through the exit, and dimly through the gap we came in by.
+var exitPos = cellPos(EXIT), startPos = cellPos(START);
+var exitZ = tileZ(0) - T * .5;
+var yardGlow = new THREE.PointLight(0x9fb3c8, 1.1, 11, 1.6); yardGlow.position.set(exitPos.x, 2.4, exitZ - .5); scene.add(yardGlow);
+var softTex = canvasTex(128, 128, function (g, w, h) {
+  var r = g.createRadialGradient(64, 64, 2, 64, 64, 63); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.45, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r; g.fillRect(0, 0, w, h);
+});
+var hazeTex = canvasTex(64, 256, function (g, w, h) {
+  var v = g.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(.55, 'rgba(255,255,255,.35)'); v.addColorStop(1, 'rgba(255,255,255,.8)');
+  g.fillStyle = v; g.fillRect(0, 0, w, h);
+  var s = g.createLinearGradient(0, 0, w, 0); s.addColorStop(0, 'rgba(0,0,0,1)'); s.addColorStop(.25, 'rgba(0,0,0,0)'); s.addColorStop(.75, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = s; g.fillRect(0, 0, w, h);
+});
+// Yard light hanging in the dust outside the exit, and a pale pool on the floor.
+var haze = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.4), new THREE.MeshBasicMaterial({ map: hazeTex, color: 0x9fb2c6, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+haze.position.set(exitPos.x, 2.2, exitZ - 1.2); scene.add(haze);
+var pool = new THREE.Mesh(new THREE.PlaneGeometry(4, 5), new THREE.MeshBasicMaterial({ map: softTex, color: 0x8193a6, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false }));
+pool.rotation.x = -Math.PI / 2; pool.position.set(exitPos.x, .015, exitZ - .2); scene.add(pool);
+
+/* ── PDA — 누가 떨어뜨리고 간 것 ── */
+var pda = null, pdaTaken = false;
+if (HAS_PDA) {
+  var best = null, bestD = -1;
+  for (var py = 0; py < H; py++) for (var px = 0; px < W; px++) {
+    var L = link[py][px], deg = (L.n ? 1 : 0) + (L.s ? 1 : 0) + (L.e ? 1 : 0) + (L.w ? 1 : 0);
+    if (deg !== 1 || (px === START.x && py === START.y)) continue;
+    var d = distCells(START, { x: px, y: py }) + rnd() * 3;
+    if (d > bestD && d < W * H * .7) { bestD = d; best = { x: px, y: py }; }
+  }
+  if (best) {
+    var pp = cellPos(best), g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.BoxGeometry(.11, .035, .26), new THREE.MeshLambertMaterial({ color: 0x2a2f33 }));
+    var grip = new THREE.Mesh(new THREE.BoxGeometry(.075, .04, .1), new THREE.MeshLambertMaterial({ color: 0xe0b020 }));
+    grip.position.set(0, .002, .1);
+    var scr = new THREE.Mesh(new THREE.PlaneGeometry(.08, .11), new THREE.MeshBasicMaterial({ color: 0x7cf29a }));
+    scr.rotation.x = -Math.PI / 2; scr.position.set(0, .019, -.04);
+    g.add(body); g.add(grip); g.add(scr);
+    var halo = new THREE.Mesh(new THREE.PlaneGeometry(.9, .9), new THREE.MeshBasicMaterial({ map: softTex, color: 0x5cf088, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.rotation.x = -Math.PI / 2; halo.position.y = .01; g.add(halo);
+    var lamp = { intensity: 0 };
+    g.position.set(pp.x + (rnd() - .5) * .6, .02, pp.z + (rnd() - .5) * .6); g.rotation.y = rnd() * 6.28;
+    scene.add(g); pda = { g: g, screen: scr, halo: halo, lamp: lamp };
+  }
+}
+
+/* ── 지게차 — 운전석에는 아무도 안 보입니다 ── */
+function makeForklift() {
+  var g = new THREE.Group();
+  var L = function (c, e) { return new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 }); };
+  var yellow = L(0xd6a21e, 0x140c00), dark = L(0x1c1d1f), black = new THREE.MeshBasicMaterial({ color: 0x000000 }), steel = L(0x6d7376);
+  function part(w, h, d, x, y, z, m) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; }
+  part(1.1, .55, 1.6, 0, .45, -.2, yellow);
+  part(1.12, .12, 1.62, 0, .14, -.2, dark);
+  part(1.0, .9, .5, 0, .95, -.78, yellow);
+  part(.86, 1.2, .9, 0, 1.25, -.15, black);                       // 운전석 — 비어 있는 게 아니라 검게 차 있습니다
+  [-1, 1].forEach(function (s) {
+    part(.07, 1.45, .07, s * .5, 1.45, .25, dark); part(.07, 1.45, .07, s * .5, 1.45, -.6, dark);
+    part(.1, 2.9, .12, s * .32, 1.45, .7, steel);
+    part(.12, .05, 1.15, s * .22, .1, 1.3, steel);
+    var wheel = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .16, 14), dark); wheel.rotation.z = Math.PI / 2; wheel.position.set(s * .5, .2, .45); g.add(wheel);
+  });
+  part(1.05, .06, .95, 0, 2.18, -.17, dark);
+  part(.8, .5, .06, 0, .55, .78, steel);
+  var beacon = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .12, 10), new THREE.MeshBasicMaterial({ color: 0xff8a1a }));
+  beacon.position.set(.38, 2.29, -.5); g.add(beacon);
+  var beam = new THREE.PointLight(0xff7a10, 1.4, 7, 2); beam.position.set(.38, 2.3, -.5); g.add(beam);
+  // Headlight as a pale cone in the dust instead of another real light.
+  var coneMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  var cone = new THREE.Mesh(new THREE.ConeGeometry(1.6, 6, 18, 1, true), coneMat); cone.rotation.x = -Math.PI / 2 - .18; cone.position.set(0, 1.4, 3.6); g.add(cone);
+  [-1, 1].forEach(function (s) { var hl = new THREE.Mesh(new THREE.CircleGeometry(.08, 12), new THREE.MeshBasicMaterial({ color: 0xfff6dc })); hl.position.set(s * .36, 1.95, .78); g.add(hl); });
+  var blue = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), new THREE.MeshBasicMaterial({ color: 0x2f7dff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  blue.rotation.x = -Math.PI / 2; scene.add(blue);
+  scene.add(g);
+  return { g: g, beam: beam, beacon: beacon, blue: blue, x: 0, z: 0, dir: 0, speed: 0, path: [], mode: 'patrol', lostT: 0, seen: null, beepAt: 0, wait: 0 };
+}
+var trucks = [];
+(function placeTrucks() {
+  var n = DAY >= 4 ? 2 : 1, cells = [];
+  for (var y = 0; y < H - 3; y++) for (var x = 0; x < W; x++) cells.push({ x: x, y: y });
+  cells.sort(function () { return rnd() - .5; });
+  for (var i = 0; i < n; i++) {
+    var t = makeForklift(), c = cells[i], p = cellPos(c);
+    t.x = p.x; t.z = p.z; t.cell = c; trucks.push(t);
+  }
+})();
+
+/* ── 플레이어 ── */
+var player = { x: startPos.x, z: startPos.z + .4, yaw: 0, pitch: 0, r: .3 };
+var EYE = 1.62, WALK = 2.45;
+var state = 'enter', clockT = 0, sealT = 0, sealed = false, caughtT = 0;
+// The way in is closed behind you once you are inside.
+var sealPallets = [];
+function sealEntrance() {
+  sealed = true;
+  var ty = GH - 1, list = [];
+  for (var e = 1; e < CELL; e++) {
+    var tx = START.x * CELL + e; walls[ty][tx] = true;
+    for (var k = 0; k < 18; k++) list.push([tileX(tx), k * STEP, tileZ(ty), Math.PI / 2 + (rnd() - .5) * .1, TINTS[Math.floor(rnd() * 3)]]);
+  }
+  var mesh = new THREE.InstancedMesh(palletGeo, palletMat, list.length), mtx = new THREE.Matrix4(), col = new THREE.Color();
+  list.forEach(function (it, i) { mtx.makeRotationY(it[3]); mtx.setPosition(it[0], it[1] + 3.5, it[2]); mesh.setMatrixAt(i, mtx); mesh.setColorAt(i, col.setHex(it[4])); });
+  mesh.frustumCulled = false; scene.add(mesh); sealPallets.push({ mesh: mesh, list: list, t: 0 });
+  sound.thud();
+}
+function updateSeal(dt) {
+  var mtx = new THREE.Matrix4();
+  sealPallets.forEach(function (s) {
+    if (s.t >= 1) return;
+    s.t = Math.min(1, s.t + dt * 1.8); var drop = 3.5 * (1 - s.t * s.t);
+    s.list.forEach(function (it, i) { mtx.makeRotationY(it[3]); mtx.setPosition(it[0], it[1] + drop + i * .0, it[2]); s.mesh.setMatrixAt(i, mtx); });
+    s.mesh.instanceMatrix.needsUpdate = true;
+    if (s.t >= 1) { sound.thud(true); shake = .35; }
+  });
+}
+var shake = 0;
+
+/* ── 소리 ── */
+var sound = {
+  ctx: null, master: null, hum: null,
+  init: function () {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(function () {}); return; }
+    try {
+      var a = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = a.createGain(); this.master.gain.value = .9; this.master.connect(a.destination);
+      // Wind through the stacks: filtered noise, slowly breathing.
+      var len = a.sampleRate * 2, b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = b;
+      var src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+      src.buffer = b; src.loop = true; f.type = 'lowpass'; f.frequency.value = 340; g.gain.value = .06;
+      src.connect(f).connect(g).connect(this.master); src.start();
+      this.wind = g;
+      this.trucks = trucks.map(function () {
+        var o = a.createOscillator(), o2 = a.createOscillator(), lp = a.createBiquadFilter(), gg = a.createGain(), pan = a.createStereoPanner ? a.createStereoPanner() : null;
+        o.type = 'sawtooth'; o.frequency.value = 52; o2.type = 'square'; o2.frequency.value = 104.5; lp.type = 'lowpass'; lp.frequency.value = 260; gg.gain.value = 0;
+        o.connect(lp); o2.connect(lp); lp.connect(gg); if (pan) { gg.connect(pan); pan.connect(sound.master); } else gg.connect(sound.master);
+        o.start(); o2.start(); return { gain: gg, pan: pan, osc: o };
+      });
+    } catch (e) {}
+  },
+  beep: function (pan, vol, freq) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    var a = this.ctx, t = a.currentTime, o = a.createOscillator(), g = a.createGain(), p = a.createStereoPanner ? a.createStereoPanner() : null;
+    o.type = 'square'; o.frequency.value = freq; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, vol), t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .17);
+    o.connect(g); if (p) { p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    o.start(t); o.stop(t + .2); o.onended = function () { o.disconnect(); g.disconnect(); if (p) p.disconnect(); };
+  },
+  thud: function (heavy) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    var a = this.ctx, t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(heavy ? 90 : 140, t); o.frequency.exponentialRampToValueAtTime(38, t + .35);
+    g.gain.setValueAtTime(heavy ? .9 : .4, t); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(g).connect(this.master); o.start(t); o.stop(t + .55);
+    var src = a.createBufferSource(), f = a.createBiquadFilter(), g2 = a.createGain(); src.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = heavy ? 420 : 900; f.Q.value = 1.2;
+    g2.gain.setValueAtTime(heavy ? .5 : .25, t); g2.gain.exponentialRampToValueAtTime(.0001, t + (heavy ? .6 : .3)); src.connect(f).connect(g2).connect(this.master); src.start(t); src.stop(t + .7);
+  },
+  pick: function () {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    var self = this; [1180, 1560].forEach(function (f, i) { setTimeout(function () { self.beep(0, .08, f); }, i * 90); });
+  },
+  pause: function () { if (this.ctx) this.ctx.suspend().catch(function () {}); },
+  resume: function () { if (this.ctx) this.ctx.resume().catch(function () {}); }
+};
+
+/* ── 조작 — PC는 WASD와 마우스, 휴대폰은 왼쪽 엄지가 닿은 곳에 스틱, 오른쪽은 시야 ── */
+var keys = {}, stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 }, mouseLook = false;
+var SENS = .0042;
+addEventListener('keydown', function (e) { keys[e.code] = true; sound.init(); });
+addEventListener('keyup', function (e) { keys[e.code] = false; });
+var cv = $('cv');
+cv.addEventListener('pointerdown', function (e) {
+  sound.init();
+  if (e.pointerType === 'mouse') {
+    if (cv.requestPointerLock && document.pointerLockElement !== cv) { try { cv.requestPointerLock(); } catch (_) {} }
+    mouseLook = true; look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; return;
+  }
+  if (e.clientX < innerWidth * .5 && stick.id === null) {
+    stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
+    $('stickBase').style.cssText = 'display:block;left:' + e.clientX + 'px;top:' + e.clientY + 'px';
+    $('stickKnob').style.cssText = 'display:block;left:' + e.clientX + 'px;top:' + e.clientY + 'px';
+  } else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', function (e) {
+  if (document.pointerLockElement === cv && e.pointerType === 'mouse') { turn(e.movementX, e.movementY); return; }
+  if (e.pointerId === stick.id) {
+    var dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, m = Math.hypot(dx, dy), R = 52;
+    if (m > R) { dx *= R / m; dy *= R / m; }
+    stick.x = dx / R; stick.y = dy / R;
+    $('stickKnob').style.left = (stick.ox + dx) + 'px'; $('stickKnob').style.top = (stick.oy + dy) + 'px';
+  } else if (e.pointerId === look.id) {
+    turn(e.clientX - look.x, e.clientY - look.y); look.x = e.clientX; look.y = e.clientY;
+  }
+});
+function release(e) {
+  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stickBase').style.display = $('stickKnob').style.display = 'none'; }
+  if (e.pointerId === look.id) { look.id = null; mouseLook = false; }
+}
+['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, release); });
+function turn(dx, dy) {
+  // Small drags turn gently; a long swipe still turns fast.
+  var k = function (v) { return Math.sign(v) * Math.pow(Math.abs(v), 1.12); };
+  player.yaw -= k(dx) * SENS; player.pitch = Math.max(-.7, Math.min(.55, player.pitch - k(dy) * SENS));
+}
+function releaseAll() { keys = {}; stick.id = look.id = null; stick.x = stick.y = 0; $('stickBase').style.display = $('stickKnob').style.display = 'none'; }
+
+/* ── 진행 ── */
+var hintTimer = 0;
+function hint(text, ms) { $('hint').textContent = text; $('hint').classList.add('on'); clearTimeout(hintTimer); hintTimer = setTimeout(function () { $('hint').classList.remove('on'); }, ms || 2400); }
+function blocked(x, z, r) {
+  return solid(x - r, z - r) || solid(x + r, z - r) || solid(x - r, z + r) || solid(x + r, z + r);
+}
+function movePlayer(dt) {
+  var fx = 0, fz = 0;
+  if (keys.KeyW || keys.ArrowUp) fz -= 1; if (keys.KeyS || keys.ArrowDown) fz += 1;
+  if (keys.KeyA || keys.ArrowLeft) fx -= 1; if (keys.KeyD || keys.ArrowRight) fx += 1;
+  if (stick.id !== null) { fx += stick.x; fz += stick.y; }
+  var m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; m = 1; }
+  if (m < .08) return 0;
+  var c = Math.cos(player.yaw), s = Math.sin(player.yaw);
+  var vx = (fx * c + fz * s) * WALK * dt, vz = (-fx * s + fz * c) * WALK * dt;
+  var southEdge = tileZ(GH - 1) - .2;
+  if (!blocked(player.x + vx, player.z, player.r)) player.x += vx;
+  if (!blocked(player.x, player.z + vz, player.r) && player.z + vz < southEdge) player.z += vz;
+  return m;
+}
+function sees(t) {
+  // A truck sees down the corridor it stands in, and anything right next to it.
+  var a = cellOf(t.x, t.z), b = cellOf(player.x, player.z), d = Math.hypot(player.x - t.x, player.z - t.z);
+  if (d < 2.4) return true;
+  if (a.x !== b.x && a.y !== b.y) return false;
+  if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 5) return false;
+  var steps = Math.ceil(d / .3);
+  for (var i = 1; i < steps; i++) { var k = i / steps; if (solid(t.x + (player.x - t.x) * k, t.z + (player.z - t.z) * k)) return false; }
+  return true;
+}
+function updateTruck(t, i, dt) {
+  var here = cellOf(t.x, t.z);
+  if (sees(t)) { if (t.mode !== 'chase') { t.path = []; t.wait = 0; } t.mode = 'chase'; t.lostT = 0; t.seen = cellOf(player.x, player.z); }
+  else if (t.mode === 'chase') { t.lostT += dt; if (t.lostT > 4.5) { t.mode = 'patrol'; t.path = []; } }
+  if (t.wait > 0) { t.wait -= dt; t.speed = 0; }
+  else {
+    if (!t.path.length || (t.mode === 'chase' && t.repath <= 0)) {
+      var goal = t.mode === 'chase' && t.seen ? t.seen : { x: Math.floor(rnd() * W), y: Math.floor(rnd() * H) };
+      t.path = bfs(here, goal); t.repath = .8;
+      if (!t.path.length) { t.wait = t.mode === 'chase' ? .2 : 1 + rnd() * 2; }
+    }
+    t.repath -= dt;
+    var target = t.path[0];
+    if (target) {
+      var p = cellPos(target), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
+      if (d < .25) { t.path.shift(); }
+      else {
+        var want = Math.atan2(dx, dz), turnBy = ((want - t.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        t.dir += Math.max(-2.4 * dt, Math.min(2.4 * dt, turnBy));
+        var max = (t.mode === 'chase' ? 2.75 + Math.min(.5, (DAY - 1) * .06) : 1.5) * (Math.abs(turnBy) > .6 ? .2 : 1);
+        t.speed += (max - t.speed) * Math.min(1, dt * 2.4);
+        var step = Math.min(d, t.speed * dt);
+        t.x += Math.sin(t.dir) * step; t.z += Math.cos(t.dir) * step;
+      }
+    }
+  }
+  t.g.position.set(t.x, 0, t.z); t.g.rotation.y = t.dir;
+  var now = performance.now();
+  t.beacon.rotation.y = now * .007; t.beam.intensity = 1.1 + .6 * Math.sin(now * .012 + i);
+  t.blue.position.set(t.x + Math.sin(t.dir) * 3.2, .02, t.z + Math.cos(t.dir) * 3.2);
+  if (solid(t.blue.position.x, t.blue.position.z)) t.blue.position.set(t.x + Math.sin(t.dir) * 1.9, .02, t.z + Math.cos(t.dir) * 1.9);
+  t.blue.material.opacity = .55 + .25 * Math.sin(now / 260);
+  // Sound: motor by distance, the warning beep quickens when it has you.
+  var dist = Math.hypot(player.x - t.x, player.z - t.z), rel = Math.atan2(t.x - player.x, t.z - player.z) - player.yaw;
+  var pan = -Math.sin(rel);
+  if (sound.trucks && sound.trucks[i]) {
+    var v = Math.min(.22, 2.2 / (dist * dist + 4)) * (t.speed > .1 ? 1 : .45);
+    sound.trucks[i].gain.gain.setTargetAtTime(v, sound.ctx.currentTime, .1);
+    if (sound.trucks[i].pan) sound.trucks[i].pan.pan.setTargetAtTime(pan, sound.ctx.currentTime, .1);
+    sound.trucks[i].osc.frequency.setTargetAtTime(48 + t.speed * 9, sound.ctx.currentTime, .2);
+  }
+  var iv = t.mode === 'chase' ? 520 : 1000;
+  if (now - t.beepAt > iv && t.speed > .3 && dist < 30) { t.beepAt = now; sound.beep(pan, Math.max(.0005, Math.min(.2, 2.6 / (dist * dist + 4))), t.mode === 'chase' ? 1320 : 1120); }
+  if (dist < 1.25 && state === 'play') caught(t);
+  return dist;
+}
+function caught(t) {
+  state = 'caught'; caughtT = 0; releaseAll();
+  player.yaw = Math.atan2(player.x - t.x, player.z - t.z); player.pitch = .08;
+  sound.beep(0, .35, 1320); setTimeout(function () { sound.thud(true); }, 120);
+  $('red').style.transition = 'opacity .25s'; $('red').style.opacity = 1;
+  setTimeout(function () { $('fade').style.transition = 'opacity .5s'; $('fade').style.opacity = 1; }, 650);
+  setTimeout(function () { tell('maze-caught', { pda: pdaTaken }); }, 1250);
+}
+function leaveMaze() {
+  state = 'out'; releaseAll();
+  $('fade').style.transition = 'opacity .6s'; $('fade').style.opacity = 1;
+  setTimeout(function () { tell('maze-exit', { pda: pdaTaken }); }, 650);
+}
+
+var last = performance.now(), visibleFrames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  var dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (document.hidden || glLost) return;
+  clockT += dt;
+  if (state === 'enter') {
+    if (clockT > .3) $('fade').style.opacity = 0;
+    if (clockT > .6) { state = 'play'; hint('공파렛트 야적장 안쪽', 2200); }
+  }
+  if (state === 'play') {
+    movePlayer(dt);
+    if (!sealed) { sealT += dt; if (sealT > 2.6 || player.z < startPos.z - 1.5) sealEntrance(); }
+    if (pda && !pdaTaken && Math.hypot(player.x - pda.g.position.x, player.z - pda.g.position.z) < .9) {
+      pdaTaken = true; scene.remove(pda.g); sound.pick(); $('pdaMark').classList.add('on');
+      hint('누가 떨어뜨린 PDA를 주웠습니다', 2600);
+    }
+    if (player.z < exitZ + .1) leaveMaze();
+  }
+  updateSeal(dt);
+  var nearest = 99;
+  trucks.forEach(function (t, i) { if (state !== 'out') nearest = Math.min(nearest, updateTruck(t, i, dt)); });
+  if (state === 'caught') {
+    caughtT += dt; var t0 = trucks.reduce(function (a, b) { return Math.hypot(b.x - player.x, b.z - player.z) < Math.hypot(a.x - player.x, a.z - player.z) ? b : a; });
+    t0.speed = 0;
+  }
+  if (sound.wind) sound.wind.gain.setTargetAtTime(.05 + .04 * Math.sin(clockT * .3), sound.ctx.currentTime, .5);
+  shake = Math.max(0, shake - dt);
+  if (pda && !pdaTaken) { pda.halo.material.opacity = .1 + .08 * Math.sin(now / 400); pda.lamp.intensity = .4 + .2 * Math.sin(now / 400); }
+  camera.position.set(player.x + (Math.random() - .5) * shake * .12, EYE + (Math.random() - .5) * shake * .1, player.z);
+  camera.rotation.set(0, 0, 0); camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+  $('red').style.opacity = state === 'caught' ? 1 : Math.max(0, Math.min(.55, (6 - nearest) / 9));
+  renderer.render(scene, camera);
+}
+function resize() {
+  var w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w < h ? 78 : 68; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+// Face the way the first corridor actually goes.
+(function () { var L = link[START.y][START.x]; player.yaw = L.n ? 0 : L.e ? -Math.PI / 2 : L.w ? Math.PI / 2 : 0; })();
+
+/* ── 화면 끊김·백그라운드 ── */
+var glLost = false, glTimer = 0;
+cv.addEventListener('webglcontextlost', function (e) {
+  e.preventDefault(); glLost = true; clearTimeout(glTimer);
+  glTimer = setTimeout(function () { if (glLost && !document.hidden) $('reload').classList.add('on'); }, 3000);
+});
+cv.addEventListener('webglcontextrestored', function () {
+  glLost = false; clearTimeout(glTimer); $('reload').classList.remove('on');
+  scene.traverse(function (o) { var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (m) { m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; }); });
+  last = performance.now();
+});
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) { releaseAll(); sound.pause(); }
+  else { last = performance.now(); if (glLost) $('reload').classList.add('on'); sound.resume(); }
+});
+addEventListener('pagehide', function () { sound.pause(); });
+addEventListener('blur', releaseAll);
+addEventListener('message', function (e) {
+  if (!inFrame || e.source !== window.parent || !e.data) return;
+  if (e.data.type === 'maze-sound') sound.init();
+});
+
+requestAnimationFrame(frame);
+tell('maze-ready');
+})();
+</script>
+</body>
+</html>
