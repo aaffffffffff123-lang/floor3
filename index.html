@@ -281,6 +281,11 @@ input[type=range]{width:140px}
 #yardGuide:not([hidden]){display:flex}#yardBearing{display:inline-block;font:700 19px/1 sans-serif;color:#f0c374}
 #pajiShift[hidden]{display:none}
 #pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
+#arcadeFace{position:fixed;z-index:10000;left:calc(4px + env(safe-area-inset-left));top:calc(36px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
+#arcadeFace:active svg{transform:scale(.88)}
+#glReload{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0a0b0dee;color:#e7eaed;font:600 15px sans-serif}
+#glReload[hidden]{display:none}#glReload button{font:700 16px sans-serif;padding:12px 26px;border-radius:4px;border:1px solid #c9ccd0;background:#eef0f2;color:#14181c}
 </style>
 </head>
 <body>
@@ -327,6 +332,17 @@ input[type=range]{width:140px}
 </div>
 
 <button id="introBoard" aria-label="내 채용 제외 내역">내 기록</button>
+<a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" aria-label="혐규오락실 — 다른 게임 하러 가기" title="혐규오락실">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path d="M24.00 2.84 C27.19 2.93 30.48 3.49 33.44 4.70 C36.39 5.91 39.79 7.65 41.72 10.08 C43.64 12.51 44.41 16.18 44.97 19.28 C45.53 22.39 45.73 25.72 45.08 28.74 C44.42 31.76 43.07 35.11 41.06 37.40 C39.05 39.69 35.87 41.15 33.03 42.47 C30.19 43.79 27.09 45.14 24.00 45.31 C20.91 45.47 17.40 44.72 14.49 43.46 C11.58 42.19 8.30 40.21 6.54 37.72 C4.78 35.22 4.45 31.57 3.93 28.51 C3.41 25.45 2.76 22.23 3.42 19.37 C4.08 16.52 6.10 13.90 7.91 11.36 C9.72 8.82 11.61 5.56 14.29 4.14 C16.97 2.72 20.81 2.75 24.00 2.84 Z" fill="#EFF1EC"/>
+    <g stroke="#221D1F" stroke-width="2.2" stroke-linecap="round" fill="none">
+      <path d="M13.2 8.4V17.9"/><path d="M20.4 6.2V16.6"/><path d="M27.6 6.2V16.6"/><path d="M34.6 8.8V18.3"/>
+    </g>
+    <g fill="#221D1F"><ellipse cx="18.1" cy="25.2" rx="2" ry="2.3"/><ellipse cx="29.9" cy="25.2" rx="2" ry="2.3"/></g>
+    <path d="M19.9 32.3a4.6 4.6 0 0 0 8.2 0" fill="none" stroke="#221D1F" stroke-width="2.3" stroke-linecap="round"/>
+  </svg>
+</a>
+<div id="glReload" hidden><p>화면을 다시 불러와야 합니다</p><button type="button" onclick="location.reload()">다시 열기</button></div>
 
 <div id="pab"></div>
 
@@ -433,6 +449,16 @@ input[type=range]{width:140px}
 (function () {
 'use strict';
 var $ = function (id) { return document.getElementById(id); };
+// Texture canvases are drawn in CPU memory. When a phone restarts its GPU process
+// the pictures survive and three.js uploads them again instead of black squares.
+(function () {
+  var getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, opts) {
+    if (type === '2d' && !this.isConnected) opts = Object.assign({ willReadFrequently: true }, opts || {});
+    return getContext.call(this, type, opts);
+  };
+})();
+var glLost = false, glTimer = 0;
 
 /* ══════════════════════════════════════════════════════════
  * 창고 — 넓게. 끝이 안 보이게.
@@ -2649,7 +2675,7 @@ function supervisorArm(parent, cloth, side, clipboard) {
 function makeSupervisor(x,z) {
   var g = new THREE.Group(), trunk = workerJoint(g,0,0,0);
   var uniform = new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0b0e10});
-  var strip = new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x272925});
+  var strip = new THREE.MeshLambertMaterial({vertexColors:true,emissive:0x0f1d33});
   var legs = [-1,1].map(function(s){return workerLeg(g,uniform,s);});
   if (!workerShapes.oval) {
     workerShapes.oval = new THREE.SphereGeometry(.5,14,9);
@@ -2705,7 +2731,7 @@ function makeSupervisor(x,z) {
       [1.951,.021,.023,-.026]
     ],30);
   }
-  var skin = 0xc99d7f, shirt=0x344550, vest=0xa74832, blue=0x366e93;
+  var skin = 0xb99a84, shirt=0x2b3238, vest=0x6e1f30, blue=0x366e93;
   workerPart(trunk,uniform,function(a){
     a('jacket',0x34424c,0,.935,-.005,.478,.18,.298);
     a('drum',0x52473b,0,.955,0,.482,.050,.305);
@@ -2716,8 +2742,8 @@ function makeSupervisor(x,z) {
     a('box',0xb8a080,.003,1.291,.205,.014,.035,.012);
     [-1,1].forEach(function(s){
       a('box',shirt,s*.069,1.437,.081,.086,.091,.047,.24,s*.18,-s*.48);
-      a('box',0x8d3a2e,s*.148,1.073,.143,.119,.089,.025,.045,s*.54,s*.022);
-      a('box',0xc25f42,s*.149,1.114,.154,.124,.019,.026,.045,s*.54,s*.022);
+      a('box',0x5a1827,s*.148,1.073,.143,.119,.089,.025,.045,s*.54,s*.022);
+      a('box',0x812a3d,s*.149,1.114,.154,.124,.019,.026,.045,s*.54,s*.022);
     });
     // Speaker-microphone clipped to one shoulder with a lead down into the vest.
     a('box',0x292f31,-.168,1.334,.164,.067,.076,.041,0,-.40,-.06);
@@ -2729,45 +2755,58 @@ function makeSupervisor(x,z) {
     a('box',0x353f45,.159,1.319,.169,.018,.016,.012,-.01,.43,-.035);
   });
   workerPart(trunk,strip,function(a){
-    a('supervisorBelt',0xb1b4a5,0,0,0,1,1,1);
+    // Staff wear the wine vest with a blue reflective band. Seniors have lime.
+    a('supervisorBelt',0x4f86d8,0,0,0,1,1,1);
     [-1,1].forEach(function(s){
-      a('supervisorTape'+s+':1',0xb3b6a8,0,0,0,1,1,1);
-      a('supervisorTape'+s+':-1',0xa4afa9,0,0,0,1,1,1);
+      a('supervisorTape'+s+':1',0x5b93e2,0,0,0,1,1,1);
+      a('supervisorTape'+s+':-1',0x4a7cc4,0,0,0,1,1,1);
     });
   });
   workerPart(trunk,uniform,function(a){
     a('supervisorHead',skin,0,0,0,1,1,1);
+    // A smooth head. The face is drawn on in marker, below.
     [-1,1].forEach(function(s) {
-      a('oval',0xba856b,s*.140,1.672,-.001,.039,.076,.045,-.12);
-      a('oval',0x976b55,s*.156,1.674,.002,.010,.040,.020,-.12);
+      a('oval',0xa98a75,s*.140,1.672,-.001,.039,.076,.045,-.12);
       a('oval',0x3f4240,s*.132,1.741,-.020,.037,.096,.135,.04,0,s*.045);
-      a('oval',0x77756a,s*.147,1.719,-.017,.007,.042,.051,.03);
-      a('oval',0xc69a7c,s*.073,1.640,.100,.096,.084,.056,-.06,s*.34);
-      a('oval',0xb88b70,s*.056,1.679,.121,.066,.025,.017,-.12,s*.18,-s*.055);
-      a('oval',0xe0cead,s*.056,1.686,.131,.058,.022,.017,0,s*.19,-s*.025);
-      a('oval',0x392e29,s*.053,1.685,.140,.015,.016,.007,0,s*.20);
-      a('oval',0x865f4c,s*.060,1.693,.129,.070,.009,.021,0,s*.20,-s*.034);
-      a('oval',0x50443b,s*.056,1.709,.124,.085,.017,.031,0,s*.22,s*.085);
-      a('oval',0xb8866b,s*.018,1.643,.142,.029,.022,.030);
-      a('oval',0x906f59,s*.046,1.617,.131,.005,.032,.004,.11,s*.24,s*.25);
     });
-    a('oval',0xcca182,0,1.670,.134,.035,.077,.034,-.39);
-    a('oval',0xcd9b7a,0,1.646,.151,.048,.031,.048,.1);
-    a('oval',0xb7846b,0,1.607,.142,.086,.016,.012);
-    a('oval',0x705448,0,1.603,.148,.079,.005,.008,0,0,.015);
-    a('oval',0xc69176,0,1.596,.141,.062,.014,.015);
-    a('oval',0xc6997b,0,1.567,.113,.094,.034,.030,.05);
-    a('helmetShell',blue,0,0,0,1,1,1);
-    a('oval',0x263d49,0,1.790,.015,.346,.024,.365,-.025);
-    a('oval',0x416f8d,0,1.801,.019,.366,.029,.396,-.06);
-    a('oval',0x4e82a2,0,1.813,.114,.316,.018,.178,-.073);
-    a('oval',0x4d7d9b,0,1.925,-.014,.037,.059,.164,-.05);
+    a('oval',0xb3937e,0,1.567,.113,.094,.034,.030,.05);
+    a('helmetShell',0xe4e7e1,0,0,0,1,1,1);
+    a('oval',0x9a9e98,0,1.790,.015,.346,.024,.365,-.025);
+    a('oval',0xd3d6d0,0,1.801,.019,.366,.029,.396,-.06);
+    a('oval',0xe9ece6,0,1.813,.114,.316,.018,.178,-.073);
+    a('oval',0xdfe2dc,0,1.925,-.014,.037,.059,.164,-.05);
     [-1,1].forEach(function(s){
-      a('oval',0x477996,s*.069,1.911,-.010,.020,.053,.134,-.045,0,-s*.33);
+      a('oval',0xd7dad4,s*.069,1.911,-.010,.020,.053,.134,-.045,0,-s*.33);
       for(var n=0;n<3;n++)
-        a('box',0x324e5a,s*(.154-.003*n),1.847,-.013-.021*n,.008,.010,.014,0,-s*.19);
+        a('box',0x8f938d,s*(.154-.003*n),1.847,-.013-.021*n,.008,.010,.014,0,-s*.19);
     });
   });
+  // Two round smudged eyes and a wavering frown, drawn like marker on the head.
+  var faceArt=document.createElement('canvas');faceArt.width=faceArt.height=256;
+  (function(f){
+    var jit=function(v){return v+(Math.random()-.5)*3;};
+    f.lineCap='round';f.lineJoin='round';
+    [[60,86],[196,84]].forEach(function(e,k){
+      // Smudged marker: a soft dark halo, a solid pupil and a few scrawled rings.
+      f.save();f.shadowColor='rgba(15,10,10,.85)';f.shadowBlur=10;
+      f.fillStyle='#160f0f';f.beginPath();f.ellipse(e[0],e[1],21,19+k*2,.15,0,Math.PI*2);f.fill();f.restore();
+      f.strokeStyle='#0c0808';
+      for(var r=0;r<4;r++){f.lineWidth=4.2-r*.7;f.beginPath();
+        for(var t=0;t<=1.03;t+=.035){var an=t*Math.PI*2+r*1.3,rad=26+r*2.4+Math.sin(t*17+r)*2.2;
+          var x=e[0]+Math.cos(an)*rad*1.1,y=e[1]+Math.sin(an)*rad*.95;if(t===0)f.moveTo(x,y);else f.lineTo(x,y);}
+        f.stroke();}
+    });
+    var mouth=[[84,214],[92,200],[103,190],[115,192],[124,200],[132,190],[144,182],[157,186],[166,198],[172,212]];
+    f.save();f.shadowColor='rgba(15,10,10,.8)';f.shadowBlur=6;
+    for(var pass=0;pass<3;pass++){
+      f.strokeStyle=pass?'#1b1212':'#0c0808';f.lineWidth=[12,7,4][pass];f.beginPath();
+      mouth.forEach(function(p,i){var x=jit(p[0]),y=jit(p[1])+(pass===2?-3:0);if(!i)f.moveTo(x,y);else f.lineTo(x,y);});f.stroke();
+    }
+    f.restore();
+  })(faceArt.getContext('2d'));
+  var faceMat=new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(faceArt),transparent:true,alphaTest:.35,emissive:0x0a0808});
+  var faceDecal=new THREE.Mesh(new THREE.CylinderGeometry(.152,.152,.2,24,1,true,-.68,1.36),faceMat);
+  faceDecal.position.set(0,1.646,-.004);faceDecal.scale.x=.95;trunk.add(faceDecal);
   // A narrow strip of printed tape follows the hard hat forehead; it is not a floating nameplate.
   var c=document.createElement('canvas'); c.width=128;c.height=32;
   var pen=c.getContext('2d');pen.fillStyle='#d8daca';pen.fillRect(0,0,128,32);
@@ -3394,8 +3433,8 @@ function hitsBox(x, z, r) {
 }
 function movePlayer(dx, dz) {
   var nx = player.x + dx, nz = player.z + dz;
-  if (blockedByDebris(nx, player.z)) nx = player.x;
-  if (blockedByDebris(nx, nz)) nz = player.z;
+  if (blockedByDebris(nx, player.z) || robotBlocks(nx, player.z)) nx = player.x;
+  if (blockedByDebris(nx, nz) || robotBlocks(nx, nz)) nz = player.z;
   if (hitsBox(nx, player.z, PLAYER_R)) nx = player.x;
   if (hitsBox(nx, nz, PLAYER_R)) nz = player.z;
   player.x = nx; player.z = nz;
@@ -3673,7 +3712,7 @@ function endRun(kind) {
       $('fWhat').textContent='파지 정리가 끝나기 전에 작업장을 이탈함. 이후 피킹 구역에서 관리자가 본인을 확인함.';
       $('fSay').textContent='맡은 작업을 마치기 전에 자리를 비웠습니다.';
     }else if(kind==='paji'){
-      $('fWhat').textContent='파지 정리 속도가 박스 투입 속도를 따라가지 못해 미처리 물량이 계속 누적됨.';
+      $('fWhat').textContent=(pajiRolls?'파지 롤테이너 '+pajiRolls+'대를 채운 뒤 다음 롤테이너에서 ':'')+'파지 정리 속도가 박스 투입 속도를 따라가지 못해 미처리 물량이 계속 누적됨.';
       $('fSay').textContent='박스 하나를 다 펴기 전에 다음 박스가 들어와서 작업이 계속 밀렸습니다.';
     }else{
       $('fWhat').textContent='파지 정리 후 피킹에 복귀하였으나 오더 '+order.no+'의 마감 시각까지 '+(left?'배정된 피킹 '+left+'건을 완료하지 못함.':'피킹을 마친 물품을 출고 라인에 인계하지 못함.');
@@ -3694,8 +3733,9 @@ function cleared() {
   Snd.tone(1046, 0.05, 0.12, 'sine');
   setTimeout(function () { Snd.tone(1318, 0.07, 0.12, 'sine'); }, 130);
 
-  $('clearTime').textContent = '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 처리 시간 ' +
-    elapsed.toFixed(1) + '초' + (penalty ? ' · 오피킹 ' + (penalty / 12) + '회' : '');
+  $('clearTime').textContent = pajiDayEnd ? '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 파지 롤테이너 5대' :
+    '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 처리 시간 ' + elapsed.toFixed(1) + '초' + (penalty ? ' · 오피킹 ' + (penalty / 12) + '회' : '');
+  pajiDayEnd = false;
 
   var now = new Date();
   var h = now.getHours(), ap = h < 12 ? '오전' : '오후';
@@ -4456,7 +4496,7 @@ function captureAssignment(){
 function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';pajiFrame.title='파지 닌자';
-  pajiFrame.src='paji-ninja.html?shift=picking&v=cut3';document.body.appendChild(pajiFrame);
+  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=roll6';document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
@@ -4503,8 +4543,28 @@ function closeDesk(){
   assignment=null;$('yardGuide').hidden=true;$('dispatchLine').hidden=true;
   if(cart.g)cart.g.visible=true;
 }
+// Each full rolltainer of scrap stands in for a fifth of the picking order.
+function trimOrderForPaji(rolls){
+  if(!order)return;
+  var cut=Math.round(order.items.length*rolls/5),removed=0;
+  for(var i=order.items.length-1;i>=0&&removed<cut;i--){
+    if(!order.items[i].done){order.items.splice(i,1);removed++;}
+  }
+  var next=-1;
+  for(var j=0;j<order.items.length;j++)if(!order.items[j].done){next=j;break;}
+  if(next<0){order.done=true;order.cur=0;}else order.cur=next;
+  rackInventoryRevision++;renderPda();
+}
+var pajiDayEnd=false;
+function finishDayByPaji(){
+  pajiDayEnd=true;
+  order.items.forEach(function(it){it.done=true;});order.done=true;renderPda();
+  cleared();
+}
+var pajiRolls=0;
 function finishAssignment(outcome,missedOutside){
   var a=assignment,home=a.home,escaped=outcome==='lost'&&(a.outside||missedOutside);
+  pajiRolls=a.rolls||0;
   if(escaped&&!a.outside)stepOutside();
   closeDesk();state='play';
   // Keep walking, looking or driving when the fifth missed carton lands offscreen.
@@ -4516,7 +4576,10 @@ function finishAssignment(outcome,missedOutside){
     $('vig').className='';updateHud(999);hint('파지 작업 종료',1700);return;
   }
   if(outcome==='lost'){endRun('paji');return;}
+  var rolls=Math.max(1,Math.min(5,a.rolls||1));
+  if(rolls>=5){finishDayByPaji();return;}
   order.returnedFromPaji=true;
+  trimOrderForPaji(rolls);
   if(riding)dismount();
   player.x=home.x;player.z=home.z;player.yaw=home.yaw;player.pitch=home.pitch;
   cart.x=home.cx;cart.z=home.cz;cart.dir=home.dir;updatePlayer(0);
@@ -4525,7 +4588,7 @@ function finishAssignment(outcome,missedOutside){
   ORDER_SEC=elapsed+penalty+Math.max(95,Math.min(460,remaining));
   overCalled=false;overWait=0;paOut=0;paAt=0;paIdx=0;
   $('pab').style.opacity=0;$('vig').className='';
-  updateHud(999);hint('피킹 복귀 · PDA 확인',2200);
+  updateHud(999);hint(order.done?'파지로 오더 처리 · 출발한 초록 불빛 자리로':'피킹 복귀 · PDA 확인',2400);
 }
 window.addEventListener('message',function(e){
   if(!assignment||!pajiFrame||e.source!==pajiFrame.contentWindow||e.origin!==location.origin||!e.data)return;
@@ -4542,12 +4605,14 @@ window.addEventListener('message',function(e){
     case 'paji-leave':
       if(!Number.isInteger(msg.missed)||msg.missed<0||msg.missed>5||!Number.isInteger(msg.loaded)||msg.loaded<0||msg.loaded>30)return;
       a.missed=msg.missed;a.loaded=msg.loaded;
+      if(Number.isInteger(msg.rolls)&&msg.rolls>=0&&msg.rolls<=5)a.rolls=msg.rolls;
       if(msg.type==='paji-leave'&&state==='paji')stepOutside();
       break;
     case 'paji-walkout':
       if(state==='paji')finishAssignment('lost',true);
       break;
     case 'paji-finished':
+      if(Number.isInteger(msg.rolls)&&msg.rolls>=0&&msg.rolls<=5)a.rolls=msg.rolls;
       if(msg.outcome==='won'||msg.outcome==='lost')finishAssignment(msg.outcome,msg.outside===true);
       break;
     case 'paji-invalid':
@@ -4637,6 +4702,7 @@ function updateHud(dist) {
  * ══════════════════════════════════════════════════════════ */
 function tick() {
   requestAnimationFrame(tick);
+  if (glLost) return;
   var dt = Math.min(clock.getDelta(), 0.05);
   if (state === 'paji') return;
   if (state === 'intercept') {closeOnWorker(dt);updateLamps();renderer.render(scene,camera);return;}
@@ -4647,6 +4713,7 @@ function tick() {
     settleParcels(dt);
     var nearest = 999;
     for (var i = 0; i < trucks.length; i++) nearest = Math.min(nearest, updateTruck(trucks[i], dt));
+    updateRobots(dt);
     if(state!=='play')return;
     updateSpotters(dt);
     updateLabels();
@@ -4714,6 +4781,170 @@ function tick() {
 /* ══════════════════════════════════════════════════════════
  * 시작
  * ══════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════
+ * 오더피킹 로봇 — 바구니 선반을 싣고 피킹 랙 사이를 혼자 오갑니다.
+ * 사람이 앞을 막으면 서서 기다립니다. 바깥에는 길 잃은 애들이 헤맵니다.
+ * ══════════════════════════════════════════════════════════ */
+var robots = [];
+var robotMats = null;
+function robotMaterials() {
+  if (robotMats) return robotMats;
+  var L = function (c, e) { return new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 }); };
+  robotMats = {
+    body: L(0xe6e1d2, 0x16150f), trim: L(0x1b1d20), bumper: L(0x1c1f22), post: L(0x9aa3a6, 0x0b0c0c),
+    shelf: L(0x7e878a), lidar: L(0x111416), wheel: L(0x16181a),
+    purple: L(0x4a2a7a, 0x0c0614), stop: L(0xd02a20, 0x2a0503), label: L(0xb9bcb6),
+    tote: L(0x2f62c0, 0x060c1c), toteLip: L(0x2652a6, 0x050a18), toteIn: L(0x14264f),
+    ring: new THREE.MeshBasicMaterial({ color: 0x46d8ff, transparent: true, opacity: .85 }),
+    ringLost: new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: .85 })
+  };
+  return robotMats;
+}
+function robotScreen(r) {
+  var c = r.screen.image, g = c.getContext('2d'), lost = r.lost;
+  g.fillStyle = lost ? '#1d1408' : '#07131b'; g.fillRect(0, 0, 160, 100);
+  g.fillStyle = lost ? '#ffb04a' : '#5fe0ff'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center';
+  g.fillText(r.status, 80, 42);
+  g.font = '11px monospace'; g.fillStyle = lost ? '#a8743a' : '#3f8ca6';
+  g.fillText(lost ? 'NO ROUTE · ' + r.code : 'ORDER ' + r.code, 80, 70);
+  g.fillRect(14, 82, lost ? 30 + (r.code.charCodeAt(1) % 70) : 132 * r.load, 5);
+  r.screen.needsUpdate = true;
+}
+function makeRobot(node, lost) {
+  var M = robotMaterials(), g = new THREE.Group();
+  function part(geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }
+  var B = function (w, h, d) { return new THREE.BoxGeometry(w, h, d); };
+  // Square ivory drive base on a black skirt, red stop buttons on the corners.
+  part(B(.70, .07, .86), M.bumper, 0, .055, 0);
+  part(B(.68, .34, .84), M.body, 0, .26, 0);
+  part(B(.72, .035, .88), M.trim, 0, .445, 0);
+  part(new THREE.CylinderGeometry(.028, .028, .02, 12), M.stop, .24, .30, .425).rotation.x = Math.PI / 2;
+  part(B(.12, .07, .01), M.label, -.2, .2, .425);
+  var ring = part(B(.69, .018, .85), (lost ? M.ringLost : M.ring).clone(), 0, .092, 0);
+  // Tall tower at the back: ivory face with a purple lower panel, black rear, lidar and antennas on top.
+  part(B(.30, 1.02, .20), M.trim, 0, .97, -.30);
+  part(B(.26, .52, .012), M.body, 0, 1.18, -.196);
+  part(B(.26, .40, .012), M.purple, 0, .68, -.196);
+  part(new THREE.CylinderGeometry(.026, .026, .02, 12), M.stop, 0, 1.30, -.188).rotation.x = Math.PI / 2;
+  part(new THREE.CylinderGeometry(.075, .085, .11, 16), M.lidar, 0, 1.54, -.30);
+  part(new THREE.CylinderGeometry(.068, .068, .03, 16), M.post, 0, 1.61, -.30);
+  [-1, 1].forEach(function (s) { part(B(.012, .16, .012), M.trim, s * .13, 1.56, -.38); });
+  // Black open shelf reaching forward from the tower, held by a front post.
+  part(B(.64, .025, .56), M.trim, 0, 1.0, .06);
+  [-1, 1].forEach(function (s) { part(B(.02, .045, .56), M.trim, s * .32, 1.025, .06); });
+  part(B(.64, .045, .02), M.trim, 0, 1.025, .335);
+  part(B(.035, .56, .035), M.trim, .335, .73, .33);
+  part(B(.12, .02, .035), M.trim, .39, .86, .30);
+  // Order baskets: two on the base, two on the shelf. A lost one has dropped one.
+  [[.47, -1], [.47, 1], [1.013, -1], [1.013, 1]].forEach(function (b, k) {
+    if (lost && k === 2) return;
+    var x = b[1] * .155, z = b[0] < .5 ? .1 : .06;
+    part(B(.29, .19, .42), M.tote, x, b[0] + .095, z);
+    part(B(.31, .022, .44), M.toteLip, x, b[0] + .19, z);
+    part(B(.25, .004, .38), M.toteIn, x, b[0] + .2, z);
+  });
+  // Touch screen on an arm at the side, and a scanner in its holster under it.
+  var cv = document.createElement('canvas'); cv.width = 160; cv.height = 100;
+  var screen = new THREE.CanvasTexture(cv);
+  part(B(.03, .3, .03), M.trim, .42, 1.06, .2);
+  var frame = part(B(.40, .27, .03), M.trim, .44, 1.28, .2); frame.rotation.set(-.25, -.5, 0);
+  var mon = new THREE.Mesh(new THREE.PlaneGeometry(.35, .22), new THREE.MeshBasicMaterial({ map: screen }));
+  mon.position.set(.452, 1.287, .216); mon.rotation.set(-.25, -.5, 0); mon.translateZ(.004); g.add(mon);
+  part(B(.06, .12, .05), M.lidar, .44, .93, .26);
+  var glow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.25), new THREE.MeshBasicMaterial({
+    color: lost ? 0xff9a3a : 0x4fd6ff, transparent: true, opacity: .10, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.rotation.x = -Math.PI / 2; glow.position.set(0, .015, .2); g.add(glow);
+  scene.add(g);
+  var r = { g: g, ring: ring, screen: screen, glow: glow, lost: lost, node: node, x: node.x, z: node.z,
+    dir: Math.random() * Math.PI * 2, speed: 0, path: [], wait: 0, blocked: 0, status: '', code: '',
+    load: Math.random(), chimeAt: 0, twitch: 0, spin: 0 };
+  r.code = lost ? 'E' + (100 + Math.floor(Math.random() * 900)) : 'PK' + (1000 + Math.floor(Math.random() * 9000));
+  setRobotStatus(r, lost ? '경로 없음' : '이동 중');
+  g.position.set(r.x, 0, r.z);
+  return r;
+}
+function setRobotStatus(r, s) { if (r.status === s) return; r.status = s; robotScreen(r); }
+function spawnRobots(count, lostCount) {
+  var inside = world.nodes.filter(function (n) { return !n.wild && inPickingArea(n.x, n.z); });
+  for (var i = 0; i < count && inside.length; i++) {
+    var n = inside[Math.floor(Math.random() * inside.length)];
+    if (Math.hypot(n.x - player.x, n.z - player.z) < 14) { i--; inside.splice(inside.indexOf(n), 1); continue; }
+    robots.push(makeRobot(n, false));
+  }
+  for (var k = 0; k < lostCount && world.wildNodes.length; k++)
+    robots.push(makeRobot(world.wildNodes[Math.floor(Math.random() * world.wildNodes.length)], true));
+}
+function clearRobots() {
+  robots.forEach(function (r) { scene.remove(r.g); disposeTree(r.g); });
+  robots = [];
+}
+function robotBlocks(x, z) {
+  for (var i = 0; i < robots.length; i++) {
+    var r = robots[i];
+    if (Math.abs(x - r.x) < .62 && Math.abs(z - r.z) < .62) return true;
+  }
+  return false;
+}
+function robotChime(r, dist, kind) {
+  if (!Snd.ctx || dist > 26) return;
+  var rel = Math.atan2(r.x - player.x, r.z - player.z) - player.yaw, vol = Math.min(.09, 1.6 / (dist * dist + 6));
+  if (kind === 'stop') { Snd.beep(-Math.sin(rel), vol, 988); setTimeout(function () { Snd.beep(-Math.sin(rel), vol, 784); }, 160); }
+  else if (kind === 'lost') { Snd.beep(-Math.sin(rel), vol * .8, 440); setTimeout(function () { Snd.beep(-Math.sin(rel), vol * .8, 415); }, 260); }
+  else { Snd.beep(-Math.sin(rel), vol * .55, 1318); setTimeout(function () { Snd.beep(-Math.sin(rel), vol * .55, 1568); }, 120); }
+}
+function updateRobots(dt) {
+  var now = performance.now();
+  for (var i = 0; i < robots.length; i++) {
+    var r = robots[i], dx = player.x - r.x, dz = player.z - r.z, dist = Math.hypot(dx, dz);
+    var ahead = Math.abs(((Math.atan2(dx, dz) - r.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < .7;
+    var want = r.lost ? .62 : 1.35;
+    if (r.wait > 0) {
+      r.wait -= dt; want = 0;
+      if (r.lost) { r.spin += dt; r.dir += Math.sin(r.spin * 2.3) * dt * 1.6; }
+    } else {
+      if (!r.path.length) {
+        var pool = r.lost ? world.wildNodes : world.nodes.filter(function (n) { return !n.wild && inPickingArea(n.x, n.z); });
+        r.path = pathTo(r.node.id, pool[Math.floor(Math.random() * pool.length)].id);
+        if (!r.path.length) r.wait = 1;
+      }
+      var target = r.path.length ? nodeById(r.path[0]) : null;
+      if (target) {
+        var tx = target.x - r.x, tz = target.z - r.z, td = Math.hypot(tx, tz);
+        if (td < .5) {
+          r.path.shift(); r.node = target;
+          // Inside, it stops at a rack and waits for a picker who is not there.
+          // Outside, it stops, turns about and loses the thread again.
+          if (r.lost) { if (Math.random() < .45) { r.wait = 2 + Math.random() * 5; r.spin = 0; setRobotStatus(r, Math.random() < .5 ? '위치 재탐색' : '경로 없음'); } }
+          else if (Math.random() < .3) { r.wait = 3 + Math.random() * 4; setRobotStatus(r, '피킹 대기'); r.load = Math.min(1, r.load + .15); robotScreen(r); }
+        } else {
+          var turn = ((Math.atan2(tx, tz) - r.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+          r.dir += Math.max(-2 * dt, Math.min(2 * dt, turn));
+          if (Math.abs(turn) > .5) want *= .15;
+          if (r.wait <= 0) setRobotStatus(r, r.lost ? (Math.sin(now / 900 + i) > .6 ? '위치 재탐색' : '경로 없음') : '이동 중');
+        }
+      }
+    }
+    // A worker in front of its lidar stops it. It waits, then goes around.
+    if (dist < 1.9 && ahead && r.wait <= 0) {
+      want = 0; r.blocked += dt;
+      if (r.blocked < dt * 1.5) { setRobotStatus(r, '전방 장애물'); robotChime(r, dist, 'stop'); }
+      if (r.blocked > 4) { r.path = []; r.blocked = 0; r.dir += Math.PI * .5; }
+    } else r.blocked = 0;
+    r.speed += (want - r.speed) * Math.min(1, dt * 3);
+    var nx = r.x + Math.sin(r.dir) * r.speed * dt, nz = r.z + Math.cos(r.dir) * r.speed * dt;
+    if (hitsBox(nx, nz, .5) || Math.hypot(nx - player.x, nz - player.z) < .9) {
+      r.speed = 0;
+      if (r.lost) { r.twitch = .5; r.path = []; r.wait = 1.5 + Math.random() * 2; }
+    } else { r.x = nx; r.z = nz; }
+    if (r.twitch > 0) { r.twitch -= dt; r.dir += Math.sin(now / 45) * dt * 2.5; }
+    r.g.position.set(r.x, 0, r.z); r.g.rotation.y = r.dir;
+    var blink = r.lost ? (Math.sin(now / 260 + i) > 0 ? .9 : .25) : .55 + .3 * Math.sin(now / 420 + i);
+    r.ring.material.opacity = blink; r.glow.material.opacity = (r.lost ? .035 : .045) * (blindMs > 0 ? .3 : 1);
+    if (r.speed > .3 && now > r.chimeAt) { r.chimeAt = now + (r.lost ? 6000 : 4200) + Math.random() * 2000; robotChime(r, dist, r.lost ? 'lost' : 'move'); }
+    else if (r.lost && r.wait > 0 && now > r.chimeAt) { r.chimeAt = now + 5000 + Math.random() * 3000; robotChime(r, dist, 'lost'); }
+  }
+}
+
 function resetRun() {
   if(assignment)closeDesk();
   leftDesk=false;managerCooldown=0;cart.g.visible=true;
@@ -4734,6 +4965,7 @@ function resetRun() {
     }
   });
   trucks = [];
+  clearRobots();
   spotters.forEach(function (s) { scene.remove(s.g); disposeTree(s.g); });
   spotters = [];
   removeManager();
@@ -4763,6 +4995,8 @@ function resetRun() {
   }
   spotters.push(makePerson(AISLE_X[4], CROSS_Z[1], 'senior'));
   spotters.push(makePerson(AISLE_X[9], CROSS_Z[3], 'senior'));
+  // 피킹 랙 사이 로봇은 지게차보다 조금 많게, 바깥에는 길 잃은 로봇 몇 대.
+  spawnRobots(C.truck + 2, 4);
 
   if (!dropZone) {
     var m = new THREE.Mesh(new THREE.PlaneGeometry(8, 6),
@@ -4815,6 +5049,34 @@ function start() {
 
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: false });
+  $('cv').addEventListener('webglcontextlost', function (e) {
+    e.preventDefault(); glLost = true; clearTimeout(glTimer);
+    glTimer = setTimeout(function () { if (glLost && !document.hidden) $('glReload').hidden = false; }, 3000);
+  });
+  $('cv').addEventListener('webglcontextrestored', function () {
+    glLost = false; clearTimeout(glTimer); $('glReload').hidden = true;
+    scene.traverse(function (o) {
+      var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      ms.forEach(function (m) { m.needsUpdate = true; if (m.map) m.map.needsUpdate = true; });
+    });
+    clock.getDelta();
+  });
+  // Leaving the app stops the warehouse sound; coming back brings it in again.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      try { resetPads(); } catch (e) {}
+      if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
+    } else {
+      if (glLost) $('glReload').hidden = false;
+      clock.getDelta();
+      if (Snd.ctx && state !== 'paji') Snd.ctx.resume().catch(function () {});
+    }
+  });
+  // The arcade face leaves through a new tab while a shift is running, so the shift survives.
+  setInterval(function () {
+    var face = $('arcadeFace'), busy = state !== 'intro' && state !== 'over', target = busy ? '_blank' : '_top';
+    if (face.target !== target) { face.target = target; if (busy) face.rel = 'noopener'; else face.removeAttribute('rel'); }
+  }, 250);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   clock = new THREE.Clock();
   buildWorld();
@@ -4897,10 +5159,12 @@ function init() {
   }else if(window.location.hash==='#paji-left'){
     history.replaceState(history.state,'',window.location.pathname+window.location.search);
     showStar(false);start();captureAssignment();finishAssignment('lost',true);
-  }else if (window.location.hash === '#paji-picking') {
+  }else if (window.location.hash.indexOf('#paji-picking') === 0) {
+    var standaloneRolls=Math.max(1,Math.min(5,parseInt(window.location.hash.split('=')[1],10)||1));
     history.replaceState(history.state, '', window.location.pathname + window.location.search);
     showStar(false); start();
-    order.returnedFromPaji=true;
+    if(standaloneRolls>=5)finishDayByPaji();
+    else{order.returnedFromPaji=true;trimOrderForPaji(standaloneRolls);}
     // A navigation from the standalone game can require a fresh gesture for audio.
     if (Snd.ctx && Snd.ctx.state === 'suspended') {
       window.addEventListener('pointerdown', function () { Snd.ctx.resume().catch(function () {}); }, {once:true});
