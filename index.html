@@ -6,28 +6,28 @@
 <!-- 이 페이지는 이미 어두운 화면입니다. 브라우저 야간모드가 흰 종이를 회색으로 뒤집지 않게 합니다. -->
 <meta name="color-scheme" content="dark light">
 <title>심야물류센터 3층</title>
-<link rel="icon" href="favicon.ico?v=3" sizes="16x16 32x32 48x48">
-<link rel="apple-touch-icon" href="floor3-touch.png">
+<link rel="icon" href="favicon.ico?v=3f" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="floor3-touch.png?v=3f">
 <meta name="theme-color" content="#101418">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="심야물류센터 3층">
 <meta property="og:description" content="지게차 불빛이 먼저 도착하는 심야 피킹 근무.">
 <meta property="og:url" content="https://aaffffffffff123-lang.github.io/floor3/">
-<meta property="og:image" content="https://aaffffffffff123-lang.github.io/floor3/main-preview.jpg">
+<meta property="og:image" content="https://aaffffffffff123-lang.github.io/floor3/main-preview.jpg?v=rear">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="어두운 물류센터 통로와 바닥에 번지는 파란 지게차 경고등">
+<meta property="og:image:alt" content="랙 기둥 뒤로 살짝 보이는 노란 지게차 후면과 통로 바닥에 먼저 비친 파란빛">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="심야물류센터 3층">
-<meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/floor3/main-preview.jpg">
+<meta name="twitter:image" content="https://aaffffffffff123-lang.github.io/floor3/main-preview.jpg?v=rear">
 <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@400;700;900&family=Nanum+Gothic+Coding:wght@400;700&family=Nanum+Myeongjo:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{color-scheme:dark}
 /* 종이는 종이여야 합니다. 야간모드가 뒤집지 못하게 못을 박습니다. */
-#paper,#poster img,.doc,.doc td,.doc-panel,.gc,#cellBox{forced-color-adjust:none}
+#paper,#poster img,.doc,.doc td,.doc-panel{forced-color-adjust:none}
 #paper{background:#fff !important;color:#000 !important}
 .doc{background:#fff !important}
 .doc td{color:#1a1a1a !important}
@@ -120,24 +120,13 @@ body.pdaup #btnPick,body.pdaup #gear,body.pdaup #safe,body.pdaup #hint{opacity:0
 #burn{position:absolute;inset:0;opacity:0;
   background:radial-gradient(circle at 50% 48%, rgba(255,60,60,.85) 0 6%, rgba(120,0,0,.55) 12%, rgba(0,0,0,0) 34%)}
 
-#cell{position:fixed;inset:0;z-index:18;display:none;align-items:flex-start;justify-content:center;
-  background:rgba(6,7,9,.55);overflow:auto;padding:14px}
-#cell.on{display:flex}
-#cellBox{width:min(330px,88vw);margin:auto}
-#cellAddr{font-family:'Nanum Gothic Coding';font-size:13px;text-align:center;margin-bottom:6px;color:#98a0a9}
-#cellAddr b{font-size:22px;letter-spacing:.01em}
-#cellSub{font-family:'Gothic A1';font-size:11px;text-align:center;color:#98a0a9;margin-bottom:10px}
-#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.gc{aspect-ratio:1;border:2px solid #3a4149;background:#171a1e;border-radius:4px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  font-family:'Nanum Gothic Coding';font-size:10px;color:#6d7680;cursor:pointer}
-.gc b{font-size:13px;color:#c8ced5}
-.gc:active{background:#FFC531;border-color:#FFC531}
-.gc:active b{color:#17191C}
-#cellFoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;
-  font-family:'Nanum Gothic Coding';font-size:10.5px;color:#7c848d}
-#cellCancel{border:1px solid #4a525b;background:none;color:#aeb6bf;border-radius:5px;
-  padding:5px 12px;font-size:11px;cursor:pointer}
+#pickCue{display:none;position:absolute;top:calc(44px + env(safe-area-inset-top));left:14px;
+  font:12px 'Gothic A1',sans-serif;color:#d5dcd8;text-shadow:0 1px 3px #000;pointer-events:none}
+#pickCue.on{display:block}
+#pickReticle{display:none;position:absolute;left:50%;top:50%;width:5px;height:5px;
+  transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 1px #202527;pointer-events:none}
+#pickReticle.on{display:block}
+body.pdaup #pickCue,body.pdaup #pickReticle{display:none}
 
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
   justify-content:center;padding:26px;text-align:center;background:#0a0b0d;z-index:22;
@@ -310,6 +299,7 @@ input[type=range]{width:140px}
 
 <div id="pa"></div>
   <div id="hint"></div>
+  <span id="pickCue">선반 칸을 탭</span><span id="pickReticle" aria-hidden="true"></span>
   <div id="vig"></div>
   <div id="burn"></div>
   <div id="flash"></div>
@@ -318,20 +308,12 @@ input[type=range]{width:140px}
   <div id="look"><div id="lookBase">시야</div><div id="lookKnob"></div></div>
   <div id="safe"></div>
   <div id="bossFace"></div>
-  <button class="rb" id="btnPick">담기</button>
+  <button class="rb" id="btnPick">평치 담기</button>
   <button class="rb" id="btnRead">읽기</button>
   <button class="rb" id="btnRide">탑승</button>
   <button class="rb" id="btnPda">PDA<br><i>누르고<br>있기</i></button>
   <button id="gear" aria-label="설정">⚙</button>
 </div>
-
-<div id="cell"><div id="cellBox">
-  <div id="cellAddr">—</div>
-  <div id="cellSub">칸과 단을 고르세요</div>
-  <div id="grid"></div>
-  <div id="cellFoot"><span>왼쪽이 1칸 · 위가 5단</span>
-    <button id="cellCancel">취소</button></div>
-</div></div>
 
 <div class="panel" id="intro">
   <h1 class="big">심야물류센터<br>3층</h1>
@@ -407,7 +389,7 @@ input[type=range]{width:140px}
   <button id="noteGo" aria-label="닫기">✕</button>
   <div class="ttl">피킹 작업 안내</div>
   <p>PDA 화면에 나오는 순서대로<br>피킹 하십시오</p>
-  <p>지번은 랙에 붙은 라벨을<br>확인 하십시오</p>
+  <p>랙의 지번을 확인하고<br>해당 칸을 눌러 담으십시오</p>
   <p>지게차가 나타나면 랙에 붙어<br>정지 하십시오</p>
   <p>완료 후 출고 라인으로<br>복귀 하십시오</p>
   <p>출고 라인은 처음 출발한<br>초록 불빛 자리입니다</p>
@@ -990,7 +972,8 @@ function buildFlats() {
     sleeve.position.set(x,.16+h/2,z);sleeve.scale.set(2.18,h+.018,1.38);scene.add(sleeve);
     addBox(x-1.2,z-.8,x+1.2,z+.8,true);
     world.flats.push({x:x,z:z,flat:true,blk:b,seg:c,idx:900,zone:b,num:31+n,
-      prefix:'3F-'+ZONE_LETTER[b]+(c+1)+'-'+(31+n)});
+      prefix:'3F-'+ZONE_LETTER[b]+(c+1)+'-'+(31+n),pickSurface:sleeve});
+    sleeve.userData.flatIndex=world.flats.length-1;
     n++;
   }
   function emit(list,material,tinted) {
@@ -2084,10 +2067,14 @@ function rackProxy(b,visible) {
   else for(var i=start;i<end;i+=16)array[i]=array[i+5]=array[i+10]=0;
   mesh.instanceMatrix.needsUpdate=true;
 }
-function rackPlace(mesh,x,y,z,w,h,d,yaw,colour) {
+function rackPlace(mesh,x,y,z,w,h,d,yaw,colour,slot) {
   var i=mesh.count++;
   mesh.setMatrixAt(i,rackMatrix(x,y,z,w,h,d,yaw));
   if(colour!==undefined)mesh.setColorAt(i,rackColor.setHex(colour));
+  if(slot) {
+    if(!mesh.userData.pickSlots)mesh.userData.pickSlots=[];
+    mesh.userData.pickSlots[i]=slot;
+  }
 }
 function populateRackDetails(near) {
   var details=rackDetail,selected=new Set(near);
@@ -2108,19 +2095,20 @@ function populateRackDetails(near) {
       var stock=rackStock(b,row,col),target=item&&item.cell===cellCode(col,row);
       if(target){stock.type=2;stock.units=item.done?0:item.qty;}
       if(!stock.type)continue;
+      var slot={bay:b, cell:cellCode(col,row)};
       var y=rackDeck(row)+.062,z=rackCellZ(b,col)+stock.offset;
       var x=b.x-b.side*(.19+stock.depth/2);
       if(stock.type===1){
-        rackPlace(details.closed,x,y+stock.height/2,z,stock.width,stock.height,stock.depth,yaw,stock.tint);
+        rackPlace(details.closed,x,y+stock.height/2,z,stock.width,stock.height,stock.depth,yaw,stock.tint,slot);
       }else{
         var wall=.28+(stock.height-.26)*.40;
-        rackPlace(details.open,x,y,z,stock.width,wall,stock.depth,yaw,stock.tint);
+        rackPlace(details.open,x,y,z,stock.width,wall,stock.depth,yaw,stock.tint,slot);
         for(var j=0;j<stock.units;j++){
           var uz=z-b.side*(j%2?.22:-.22)*stock.width;
           var ux=x+b.side*(j<2?.20:-.21)*stock.depth;
           var unitH=.22+(stock.height-.26)*.52;
           rackPlace(details.units,ux,y+.014+unitH/2,uz,stock.width*.392,unitH,stock.depth*.36,yaw,
-            [0xe5ddc5,0xb4c4b0,0xd6bead,0xc8cbcc][(b.idx+col)%4]);
+            [0xe5ddc5,0xb4c4b0,0xd6bead,0xc8cbcc][(b.idx+col)%4],slot);
         }
       }
     }
@@ -3020,44 +3008,113 @@ function openPoster() {
   Snd.tone(880, 0.06, 0.1, 'sine');
 }
 
-function openCell() {
-  if (!nearBay || !order || order.done || state !== 'play') return;
-  var cu = order.items[order.cur] || order.items[0];
-  if (nearBay.flat) {
-    $('cellAddr').innerHTML = '평치 <b style="color:#fff">' + nearBay.prefix + '-1</b>';
-    $('cellSub').textContent = '여기서 담습니다';
-    var gg = $('grid'); gg.innerHTML = '';
-    var one = document.createElement('div');
-    one.className = 'gc'; one.style.gridColumn = 'span 5'; one.style.aspectRatio = 'auto';
-    one.style.padding = '18px 0';
-    one.innerHTML = '<b>담기</b>';
-    one.addEventListener('click', function () {
-      $('cell').classList.remove('on');
-      resolvePick(nearBay.prefix, '1', true);
-    });
-    gg.appendChild(one);
-    $('cell').classList.add('on');
-    return;
-  }
-  $('cellAddr').innerHTML = '지금 선 곳 <b style="color:#fff">' + nearBay.prefix + '</b>';
-  $('cellSub').textContent = '칸과 단을 고르세요 · 아니면 취소';
-  var g = $('grid'); g.innerHTML = '';
-  for (var r = 5; r >= 1; r--) {
-    for (var c = 1; c <= 5; c++) {
-      var d = document.createElement('div');
-      d.className = 'gc';
-      d.innerHTML = '<b>' + cellCode(c, r) + '</b><span>' + c + '칸 ' + r + '단</span>';
-      (function (cc, rr) {
-        d.addEventListener('click', function () {
-          $('cell').classList.remove('on');
-          resolvePick(nearBay.prefix, cellCode(cc, rr), false);
-        });
-      })(c, r);
-      g.appendChild(d);
-    }
-  }
-  $('cell').classList.add('on');
+var pickCaster = new THREE.Raycaster();
+var pickNdc = new THREE.Vector2();
+
+function canPickNow() {
+  return playable() && !riding && !shipping && order && !order.done &&
+         !$('pda').classList.contains('up');
 }
+
+// Test the aisle-facing surface, using walking distance so the upper shelves remain reachable.
+function reachableFace(b, z) {
+  var gap = (camera.position.x - b.x) * b.side;
+  return gap > 0 && Math.hypot(gap, z - camera.position.z) <= 3.4;
+}
+function cellOnFace(b, y, z) {
+  var column = 3 - b.side * (z - b.z) / rackPitch;
+  var row = 1 + Math.floor((y - rackDeck(1) + .108) / rackStep);
+  if (column <= .5 || column >= 5.5 || row < 1 || row > 5 || y > rackDeck(5) + .78) return null;
+  return {bay:b, cell:cellCode(Math.round(column), row)};
+}
+
+function pickTargetAt(ndcX, ndcY) {
+  if (!rackDetail) return null;
+  camera.updateMatrixWorld();
+  pickCaster.setFromCamera(pickNdc.set(ndcX, ndcY), camera);
+  pickCaster.far = 6.2;
+  var ray = pickCaster.ray, opening = null, nearest = Infinity, sections = new Set();
+  var surfaces = [rackDetail.closed, rackDetail.open, rackDetail.units, rackDetail.strip, rackDetail.dividers];
+  rackDetail.active.forEach(function (b, i) {
+    var front = (b.x - ray.origin.x) / ray.direction.x;
+    if (!(front > 0) || ray.direction.x * b.side >= 0) return;
+    var z = ray.origin.z + front * ray.direction.z;
+    if (!reachableFace(b, z) || Math.abs(z-b.z) > BAY) return;
+    sections.add(b.section);
+    surfaces.push(rackDetail.idLabels[i].obj);
+    if (front >= nearest) return;
+    var slot = cellOnFace(b, ray.origin.y + front * ray.direction.y, z);
+    if (slot) { opening = slot; nearest = front; }
+  });
+  sections.forEach(function (section) { surfaces.push(section.group.children[0]); });
+  world.flats.forEach(function (flat) {
+    if (Math.hypot(flat.x-player.x, flat.z-player.z) <= 4) surfaces.push(flat.pickSurface);
+  });
+  if (!sections.size && !surfaces.some(function (s) { return s.userData.flatIndex !== undefined; })) return null;
+
+  if (cart.g) surfaces.push(cart.g);
+  function addBlocker(actor) {
+    if (actor && Math.hypot(actor.g.position.x-player.x, actor.g.position.z-player.z) < 7) surfaces.push(actor.g);
+  }
+  trucks.forEach(addBlocker); parked.forEach(addBlocker); spotters.forEach(addBlocker); addBlocker(manager);
+  surfaces.forEach(function (s) { s.updateWorldMatrix(true, true); });
+  var hit = pickCaster.intersectObjects(surfaces, true)[0];
+  if (!hit) return opening;
+  var mesh = hit.object, flat = world.flats[mesh.userData.flatIndex];
+  if (flat) return Math.hypot(flat.x-player.x, flat.z-player.z) <= 2.6 ? {bay:flat, cell:'1'} : null;
+  var target = mesh === rackDetail.strip
+    ? cellOnFace(rackDetail.active[hit.instanceId], hit.point.y, hit.point.z)
+    : mesh.userData.pickSlots && mesh.userData.pickSlots[hit.instanceId];
+  if (target && reachableFace(target.bay, hit.point.z) && ray.direction.x * target.bay.side < 0)
+    return target;
+  // An empty aperture still belongs to that slot. A post, nameplate or trolley in front consumes the tap.
+  return opening && hit.distance > nearest + .85 ? opening : null;
+}
+
+function pickAtScreen(x, y, centre) {
+  if (!canPickNow()) return false;
+  var rect = $('cv').getBoundingClientRect();
+  var target = pickTargetAt(centre ? 0 : 2*(x-rect.left)/rect.width-1,
+                            centre ? 0 : 1-2*(y-rect.top)/rect.height);
+  if (!target) return false;
+  resolvePick(target.bay.prefix, target.cell, !!target.bay.flat);
+  return true;
+}
+
+function bindShelfTaps() {
+  var taps = new Map();
+  function worldInput(target) {
+    return target === $('cv') || target === $('stick') || target === $('look') ||
+           (locked && target === document.body);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !worldInput(e.target) || !playable()) return;
+    taps.set(e.pointerId, {x:e.clientX,y:e.clientY,time:e.timeStamp,locked:locked});
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    var tap = taps.get(e.pointerId);
+    if (!tap) return;
+    if (tap.locked) {
+      tap.travel = (tap.travel || 0) + Math.hypot(e.movementX || 0, e.movementY || 0);
+    }
+    if (tap.travel > 8 || Math.hypot(e.clientX-tap.x, e.clientY-tap.y) > 8) taps.delete(e.pointerId);
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    var tap = taps.get(e.pointerId);
+    taps.delete(e.pointerId);
+    if (!tap || !worldInput(e.target) || !playable() || tap.locked !== locked ||
+        e.timeStamp-tap.time > 350 || Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8) return;
+    if (pickAtScreen(e.clientX,e.clientY,locked)) return;
+    if (e.pointerType === 'mouse' && !locked && !nearBay && e.target === $('look')) {
+      try { var request = document.body.requestPointerLock(); if (request) request.catch(function () {}); } catch (_) {}
+    }
+  }, true);
+  function forget(e) { taps.delete(e.pointerId); }
+  document.addEventListener('pointercancel', forget, true);
+  document.addEventListener('lostpointercapture', forget, true);
+  window.addEventListener('blur', function () { taps.clear(); });
+}
+
 function resolvePick(prefix, cell, flat) {
   // 리스트에 있는 지번이면 순서와 상관없이 담깁니다.
   var hit = -1;
@@ -3083,7 +3140,7 @@ function resolvePick(prefix, cell, flat) {
       hint('전부 담았습니다 · 출발한 초록 불빛 자리로', 3200);
     } else {
       order.cur = next;
-      hint('담았습니다', 1000);
+      hint(prefix + '-' + cell + ' 담았습니다', 1000);
     }
   } else {
     // 리스트에 그 지번이 아예 없는지, 칸단만 틀렸는지 구분해 줍니다
@@ -3093,7 +3150,7 @@ function resolvePick(prefix, cell, flat) {
     }
     penalty += 12;
     Snd.tone(220, 0.35, 0.3, 'sawtooth');
-    hint((samePrefix ? '칸·단이 다릅니다' : '리스트에 없는 지번입니다') + ' · 12초 손해', 2200);
+    hint(prefix + '-' + cell + (samePrefix ? ' · 칸·단 오류' : ' · 지번 오류') + ' · 12초 손해', 2200);
   }
   renderPda();
 }
@@ -3144,6 +3201,7 @@ try {
 
 function saveSet() { try { localStorage.setItem('bluespot.set', JSON.stringify(SET)); } catch (e) {} }
 
+var finePointer = window.matchMedia('(pointer:fine)').matches;
 var input = { mx: 0, mz: 0, keys: {} };
 var stickId = null, lookId = null;
 var stickOrigin = { x: 0, y: 0 }, lookOrigin = { x: 0, y: 0 };
@@ -3166,12 +3224,12 @@ function layoutStick() {
 }
 function playable() {
   return state === 'play' && $('opts').classList.contains('hide') &&
-         !$('cell').classList.contains('on') && !$('poster').classList.contains('on');
+         !$('poster').classList.contains('on');
 }
 function turn(dyaw, dpitch) {
   player.yaw -= dyaw * SET.sens * (SET.invX ? -1 : 1);
   player.pitch -= dpitch * SET.sens * (SET.invY ? -1 : 1);
-  player.pitch = Math.max(-1.3, Math.min(0.8, player.pitch));
+  player.pitch = Math.max(-1.3, Math.min(1.33, player.pitch));
 }
 
 function bindInput() {
@@ -3180,6 +3238,7 @@ function bindInput() {
 
   st.addEventListener('pointerdown', function (e) {
     if (!playable()) return;
+    if (stickId !== null || locked || e.button !== 0) return;
     stickId = e.pointerId; stickOrigin.x = e.clientX; stickOrigin.y = e.clientY;
     var r = st.getBoundingClientRect();
     base.style.left = knob.style.left = (e.clientX - r.left) + 'px';
@@ -3210,10 +3269,7 @@ function bindInput() {
 
   lk.addEventListener('pointerdown', function (e) {
     if (!playable()) return;
-    if (e.pointerType === 'mouse' && !locked) {
-      try { document.body.requestPointerLock && document.body.requestPointerLock(); } catch (_) {}
-      return;
-    }
+    if (locked || lookId !== null || e.button !== 0) return;
     lookId = e.pointerId; lookOrigin.x = e.clientX; lookOrigin.y = e.clientY;
     var r = lk.getBoundingClientRect();
     lookBase.style.left = lookKnob.style.left = (e.clientX - r.left) + 'px';
@@ -3226,6 +3282,7 @@ function bindInput() {
     if (e.pointerId !== lookId) return;
     var dx = e.clientX - lookOrigin.x, dy = e.clientY - lookOrigin.y;
     var d = Math.hypot(dx, dy), max = 62;
+    if (d < 8) { dx=0; dy=0; }
     if (d > max) { dx *= max / d; dy *= max / d; }
     var r = lk.getBoundingClientRect();
     lookKnob.style.left = (lookOrigin.x - r.left + dx) + 'px';
@@ -3244,6 +3301,7 @@ function bindInput() {
 
   document.addEventListener('pointerlockchange', function () {
     locked = (document.pointerLockElement === document.body);
+    $('pickCue').textContent = locked ? '가운데 점으로 칸을 조준하고 클릭' : (finePointer ? '선반 칸을 클릭' : '선반 칸을 탭');
   });
   document.addEventListener('mousemove', function (e) {
     if (!locked || !playable()) return;
@@ -3251,25 +3309,31 @@ function bindInput() {
   });
   window.addEventListener('keydown', function (e) {
     input.keys[e.key.toLowerCase()] = true;
-    if (e.key === ' ') { e.preventDefault(); if (nearBay) openCell(); else openPoster(); }
+    if (e.key === ' ' && playable() && !e.repeat && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) {
+      e.preventDefault();
+      if (!pickAtScreen(0,0,true) && nearPoster) openPoster();
+    }
   });
   window.addEventListener('keyup', function (e) { input.keys[e.key.toLowerCase()] = false; });
 
+  $('pickCue').textContent = finePointer ? '선반 칸을 클릭' : '선반 칸을 탭';
+  bindShelfTaps();
   var pdaBtn = $('btnPda');
   function pdaUp(v) {
     $('pda').classList.toggle('up', v);
     document.body.classList.toggle('pdaup', v);
   }
-  pdaBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); pdaUp(true); });
+  pdaBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); pdaBtn.setPointerCapture(e.pointerId); pdaUp(true); });
   pdaBtn.addEventListener('pointerup', function () { pdaUp(false); });
   pdaBtn.addEventListener('pointercancel', function () { pdaUp(false); });
 
   $('btnPick').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-  $('btnPick').addEventListener('click', openCell);
+  $('btnPick').addEventListener('click', function () {
+    if (canPickNow() && nearBay && nearBay.flat) resolvePick(nearBay.prefix, '1', true);
+  });
   $('btnRead').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   $('btnRead').addEventListener('click', openPoster);
   $('posterX').addEventListener('click', function () { $('poster').classList.remove('on'); });
-  $('cellCancel').addEventListener('click', function () { $('cell').classList.remove('on'); });
 
   window.addEventListener('resize', layoutStick);
   layoutStick();
@@ -3358,6 +3422,7 @@ function blind(sec) {
 function endRun(kind) {
   if (state !== 'play') return;
   state = 'over';
+  $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   Snd.hush(); Snd.setHum(0);
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
   var rec = mark(DAY, kind);
@@ -3397,6 +3462,7 @@ function endRun(kind) {
 function cleared() {
   if (state !== 'play') return;
   state = 'over';
+  $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   Snd.hush(); Snd.setHum(0);
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
 
@@ -4029,7 +4095,7 @@ function enterPaji(caughtBy) {
   input.mx = input.mz = look.x = look.y = 0; input.keys = {};
   ['stickBase', 'lookBase'].forEach(function (id) { $(id).style.opacity = .38; });
   ['stickKnob', 'lookKnob'].forEach(function (id) { $(id).style.opacity = .46; });
-  ['cell','poster'].forEach(function (id) { $(id).classList.remove('on'); });
+  $('poster').classList.remove('on');
   $('opts').classList.add('hide'); $('pda').classList.remove('up'); document.body.classList.remove('pdaup');
   pajiFrame = document.createElement('iframe');
   pajiFrame.id = 'pajiShift'; pajiFrame.title = '파지 닌자';
@@ -4179,7 +4245,11 @@ function tick() {
 
     if (blindMs > 0) blindMs -= dt * 1000;
     nearBay = findNearBay();
-    $('btnPick').classList.toggle('on', !!nearBay && !order.done);
+    var canPick = nearBay && canPickNow();
+    var rackInReach = !!(canPick && !nearBay.flat);
+    $('btnPick').classList.toggle('on', !!(canPick && nearBay.flat));
+    $('pickCue').classList.toggle('on', rackInReach);
+    $('pickReticle').classList.toggle('on', rackInReach && (locked || finePointer));
     nearPoster = (nearBay || riding) ? null : findNearPoster();
     $('btnRead').classList.toggle('on', !!nearPoster);
 
@@ -4204,6 +4274,7 @@ function tick() {
 function resetRun() {
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;
+  $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   cart.x = player.x; cart.z = player.z + 1.3; cart.dir = Math.PI;
   clearCart();
   elapsed = 0; penalty = 0; blindMs = 0; nearBay = null;
