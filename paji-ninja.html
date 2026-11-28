@@ -19,8 +19,9 @@ footer{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;tran
 #splash p{color:#f2e4c5;font-size:clamp(14px,1.8vw,17px);font-weight:620;text-wrap:balance;margin:0;text-shadow:0 2px 4px #121b14;letter-spacing:-.025em}
 #splash #go{min-width:154px;min-height:48px;padding:10px 32px;background:#eec68c;color:#252a1d;border:1px solid #f7deaf;border-bottom:4px solid #996d41;border-radius:3px;font-weight:850;font-size:17px;box-shadow:0 3px 12px #13190fbf}
 #splash #go:active{transform:translateY(2px);border-bottom-width:2px}
-body.ready header{z-index:5;justify-content:flex-end}body.ready header h1,body.ready #hudMeters,body.ready #deskToggle,body.ready footer{display:none}#error{z-index:7}
+body.ready header{z-index:5;justify-content:flex-end}body.ready header h1,body.ready #hudMeters,body.ready footer{display:none}#error{z-index:7}
 @media(max-height:450px){#splash{gap:10px}#splash h2{width:min(70vw,116vh)}#splash #go{min-height:42px;padding:7px 28px}}
+body.ready #deskToggle{z-index:5}
 </style>
 </head>
 <body class="ready">
@@ -675,9 +676,9 @@ function animateFlight(f){
 function updatePanel(){
  const end=round==='won'||round==='lost';
  document.body.classList.toggle('result',end);
- $('again').hidden=!end;$('again').textContent=round==='won'?'피킹으로 복귀':onShift?'작업 종료':'다시 작업하기';
+ $('again').hidden=!end;$('again').textContent=round==='won'?'피킹으로 복귀':onShift?'확인서 작성':'다시 작업하기';
  $('splash').hidden=round!=='ready';$('go').hidden=round!=='ready';
- $('beatLabel').hidden=end||round==='ready';$('deskToggle').hidden=round!=='live';
+ $('beatLabel').hidden=end||round==='ready';$('deskToggle').hidden=round!=='live'&&round!=='lost'&&!(onShift&&round==='ready');
  if(end)showHelp(round==='lost'?'파지 작업 탈락 · 통박스 5개':'파지 30장 적재 완료');
  else if(round==='ready')showHelp('양 끝과 가운데를 그으세요. 통박스 5개가 밀리면 탈락.');
  else showHelp('');
@@ -755,7 +756,15 @@ function restoreDesk(s){
  away=true;outsideStamp=performance.now();updatePanel();return true;
 }
 function leaveDesk(){
- if(away||round!=='live')return;
+ if(away)return;
+ if(round==='lost'){
+   away=true;
+   if(onShift)reportDesk('paji-walkout');
+   else location.replace('./index.html#paji-left');
+   return;
+ }
+ if(round==='ready'&&onShift)startRound();
+ if(round!=='live')return;
  releaseInput();away=true;outsideStamp=performance.now();
  if(audio.ctx)audio.ctx.suspend().catch(()=>{});
  if(onShift){reportDesk('paji-leave',deskCounts());return;}
@@ -771,7 +780,7 @@ function advanceOutside(){
    const dt=Math.min(remaining,.05);tickTime+=dt;remaining-=dt;poseIncoming();advanceRound();
  }
  if(prevLoaded!==loaded||prevMissed!==missCount)reportDesk('paji-count',deskCounts());
- if(round==='lost'||round==='won')reportDesk('paji-finished',{outcome:round});
+ if(round==='lost'||round==='won')reportDesk('paji-finished',{outcome:round,outside:true});
 }
 window.addEventListener('message',e=>{
  if(!onShift||e.source!==window.parent||e.origin!==location.origin||!e.data)return;
