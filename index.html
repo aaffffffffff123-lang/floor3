@@ -261,15 +261,15 @@ input[type=range]{width:140px}
 #bdName{width:100%;margin-top:10px;background:#111417;border:1px solid #2c3138;border-radius:6px;
   padding:11px 13px;color:#e7eaed;font-family:'Nanum Gothic Coding';font-size:13px}
 #bdName::placeholder{color:#4d545c}
-#bdNote{font-family:'Nanum Gothic Coding';font-size:10.5px;color:#42484f;margin-top:8px}
+#bdScope,#bdCurrent{font:12px/1.4 'Nanum Gothic Coding',monospace;color:#9ca6af;margin-top:8px}
+#bdMine{margin-bottom:14px}#bdMine[hidden]{display:none}
 #bdBtns{display:flex;gap:9px;margin-top:16px}
 #bdBtns .btn{margin-top:0;flex:1;font-size:15px;padding:11px 0}
 #bdEmpty{font-family:'Nanum Gothic Coding';font-size:12px;color:#4d545c;padding:22px 2px}
 #introBoard{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top));
-  right:14px;background:none;border:none;line-height:0;
-  padding:8px;cursor:pointer;opacity:.75;filter:drop-shadow(0 0 6px rgba(0,0,0,.9))}
+  right:14px;background:#101419c9;border:1px solid #42484e;border-radius:4px;color:#e7eaed;font:600 13px/1.25 sans-serif;
+  padding:10px 12px;cursor:pointer;opacity:.75;filter:drop-shadow(0 0 6px rgba(0,0,0,.9))}
 #introBoard:active{opacity:1}
-#introBoard svg{display:block}
 #introBoard.hide{display:none}
 
 #cv{filter:brightness(var(--br,1))}
@@ -326,7 +326,7 @@ input[type=range]{width:140px}
   <button class="btn" id="startBtn">근무 시작</button>
 </div>
 
-<button id="introBoard" aria-label="명단"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="12,2 15,9 22,9.6 16.7,14.3 18.4,21.2 12,17.5 5.6,21.2 7.3,14.3 2,9.6 9,9" fill="#0b0c0e" stroke="#cdd4db" stroke-width="1.2" stroke-linejoin="round"/></svg></button>
+<button id="introBoard" aria-label="내 채용 제외 내역">내 기록</button>
 
 <div id="pab"></div>
 
@@ -350,13 +350,14 @@ input[type=range]{width:140px}
 
 <div class="panel hide" id="board">
   <div id="bdWrap">
-    <div id="bdHead">채용 제외 명단</div>
-    <div id="bdList"></div>
-    <div id="bdMine">
+    <div id="bdHead">내 채용 제외 내역</div>
+    <div id="bdScope"></div>
+    <div id="bdMine" hidden>
+      <div id="bdCurrent">이번 근무</div>
       <div class="bdRow me" id="bdMyRow"></div>
-      <input id="bdName" maxlength="12" placeholder="이름 (비워두면 그대로 등록됩니다)">
-      <div id="bdNote">—</div>
+      <input id="bdName" maxlength="12" aria-label="이번 기록에 남길 이름" placeholder="이번 기록에 남길 이름 (선택)">
     </div>
+    <div id="bdList"></div>
     <div id="bdBtns"><button class="btn" id="bdBack">닫기</button></div>
   </div>
 </div>
@@ -2945,14 +2946,9 @@ function updateLoafers(dt) {
 /* ══════════════════════════════════════════════════════════
  * 근무 일차 · 채용 제외 명단
  * ══════════════════════════════════════════════════════════ */
-// 앱스스크립트 웹앱을 배포한 뒤 /exec 주소를 여기에 붙이면 명단이 공유됩니다.
-// 비워두면 이 기기 안에서만 남습니다.
-var BOARD_URL = 'https://script.google.com/macros/s/AKfycbzKmIYdOCYXNwXbNzvZWR2mQZk59Hhbpk7le-86VGqwzrgJZYqwGegYmRHcKhQ59fVV/exec';
-
 var DAY = 1;
 var WHO = '';
 var lastRec = null;
-var pending = null;          // 아직 명단에 올리지 않은 기록
 var REASON = { truck: '지게차 접촉 사고', driving: '지게차 무단 운전', boss: '피킹 업무 지연', paji: '업무 태만', absence: '업무 태만 · 근무지 이탈', quit: '무단 조퇴', noshow: '무단 결근' };
 
 function conf(d) {
@@ -2988,97 +2984,112 @@ function newIdent() {
   DAY = 1;
   lastArea = null;
   WHO = '익명' + (100 + Math.floor(Math.random() * 900));
-  pending = null;
+  lastRec = null;
 }
 
 function mmdd(d) {
   return ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2);
 }
 
-var Board = {
-  local: [],
-  // 깃허브에서 부르면 CORS 에 막히는 경우가 있어 JSONP 로 받습니다
-  list: function (cb) {
-    if (!BOARD_URL) { cb(Board.local.slice()); return; }
-    var done = false, fn = 'boardCb' + Date.now().toString(36);
-    var sc = document.createElement('script');
-    function cleanup() {
-      try { delete window[fn]; } catch (e) { window[fn] = undefined; }
-      if (sc.parentNode) sc.parentNode.removeChild(sc);
-    }
-    function fail() {
-      if (done) return;
-      done = true; cleanup(); cb(Board.local.slice());
-    }
-    window[fn] = function (j) {
-      if (done) return;
-      done = true; cleanup();
-      cb((j && j.rows) ? j.rows : Board.local.slice());
-    };
-    sc.onerror = fail;
-    sc.src = BOARD_URL + (BOARD_URL.indexOf('?') >= 0 ? '&' : '?') +
-             'game=floor3&callback=' + fn + '&t=' + Date.now();
-    document.head.appendChild(sc);
-    setTimeout(fail, 5000);
-  },
-  send: function (rec, beacon) {
-    Board.local.push(rec);
-    if (!BOARD_URL) return;
-    var body = JSON.stringify({
-      game: 'floor3', day: rec.day, who: rec.who,
-      reason: rec.reason, date: rec.date, ts: rec.ts
-    });
-    if (beacon && navigator.sendBeacon) {
-      try { navigator.sendBeacon(BOARD_URL, new Blob([body], { type: 'text/plain' })); return; } catch (e) {}
-    }
-    try {
-      fetch(BOARD_URL, { method: 'POST', body: body, keepalive: true,
-                         headers: { 'Content-Type': 'text/plain' } });
-    } catch (e) {}
+// A key per incident keeps simultaneous shifts in different tabs independent.
+var recordPrefix = 'floor3.personal-record.';
+var sessionRecords = new Map();
+function saveRecord(rec) {
+  try {
+    localStorage.setItem(recordPrefix + rec.id, JSON.stringify(rec));
+    sessionRecords.delete(rec.id);
+  } catch (_) {
+    sessionRecords.set(rec.id, rec);
   }
-};
+}
 
-// 기록을 만들어 두기만 합니다. 실제 등록은 명단에서 닫기를 누를 때.
+function personalRecords() {
+  var rows = new Map();
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var key = localStorage.key(i);
+      if (!key || !key.startsWith(recordPrefix)) continue;
+      try {
+        var row = JSON.parse(localStorage.getItem(key));
+        if (row && key === recordPrefix + row.id && Number.isFinite(row.ts) &&
+            Number.isInteger(row.day) && typeof row.reason === 'string') rows.set(row.id, row);
+      } catch (_) { /* Skip an unreadable entry while keeping the other records. */ }
+    }
+  } catch (_) { /* Browser storage may be disabled. */ }
+  sessionRecords.forEach(function (row, id) { rows.set(id, row); });
+  return Array.from(rows.values()).sort(function (a, b) { return b.ts - a.ts; });
+}
+
 function mark(day, kind) {
-  if (pending) return pending;
-  pending = { day: day, who: WHO, reason: REASON[kind] || kind, date: mmdd(new Date()), ts: Date.now() };
-  return pending;
-}
-function flush(name, beacon) {
-  if (!pending) return;
-  if (name) pending.who = name;
-  Board.send(pending, !!beacon);
-  pending = null;
+  if (lastRec) return lastRec;
+  var now = new Date();
+  var id = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID()
+    : now.getTime().toString(36) + '-' + Math.random().toString(36).slice(2);
+  lastRec = { id: id, day: day, who: WHO, reason: REASON[kind], date: mmdd(now), ts: now.getTime() };
+  saveRecord(lastRec);
+  return lastRec;
 }
 
-// 일차 높은 순. 등수는 붙이지 않습니다.
-function boardCells(r) {
-  return '<span class="d">' + r.day + '일차</span>' +
-         '<span class="n">' + String(r.who).replace(/[<>&]/g, '') + '</span>' +
-         '<span class="r">' + r.reason + '</span>' +
-         '<span class="t">' + r.date + '</span>';
+function saveRecordName() {
+  if (!lastRec || $('board').classList.contains('hide') || $('bdMine').hidden) return;
+  var who = $('bdName').value.trim() || WHO;
+  if (lastRec.who === who) return;
+  lastRec.who = who;
+  saveRecord(lastRec);
+  boardCells($('bdMyRow'), lastRec);
 }
-function boardRow(r) { return '<div class="bdRow">' + boardCells(r) + '</div>'; }
-function showBoard(mine) {
-  ['intro', 'clear', 'report', 'fact', 'note', 'board'].forEach(function (id) { $(id).classList.add('hide'); });
-  $('bdList').innerHTML = '<div id="bdEmpty">불러오는 중…</div>';
-  $('bdMine').style.display = mine ? '' : 'none';
-  if (mine) {
-    $('bdMyRow').innerHTML = boardCells(mine);
-    $('bdName').value = '';
-    $('bdNote').textContent = '닫기를 누르면 명단에 등록됩니다.';
-  }
-  $('board').classList.remove('hide');
-  Board.list(function (rows) {
-    rows = (rows || []).slice().sort(function (a, b) {
-      if (b.day !== a.day) return b.day - a.day;
-      return (a.ts || 0) - (b.ts || 0);
-    }).slice(0, 40);
-    $('bdList').innerHTML = rows.length
-      ? rows.map(function (r) { return boardRow(r); }).join('')
-      : '<div id="bdEmpty">등록된 기록이 없습니다.</div>';
+
+function boardCells(row, rec) {
+  row.replaceChildren();
+  [['d', rec.day + '일차'], ['n', rec.who], ['r', rec.reason], ['t', rec.date]].forEach(function (cell) {
+    var span = document.createElement('span');
+    span.className = cell[0]; span.textContent = cell[1]; row.appendChild(span);
   });
 }
+function renderRecordList() {
+  var list = $('bdList');
+  list.replaceChildren();
+  personalRecords().forEach(function (rec) {
+    if (!$('bdMine').hidden && lastRec && lastRec.id === rec.id) return;
+    var row = document.createElement('div'); row.className = 'bdRow';
+    boardCells(row, rec); list.appendChild(row);
+  });
+  if (!list.childElementCount && $('bdMine').hidden) {
+    var empty = document.createElement('div');
+    empty.id = 'bdEmpty'; empty.textContent = '아직 기록이 없습니다.'; list.appendChild(empty);
+  }
+  $('bdScope').textContent = sessionRecords.size ? '브라우저 저장 공간을 쓸 수 없어 일부 기록은 이 창에만 남습니다.' : '이 브라우저에 저장되는 개인 기록입니다.';
+}
+function showBoard(mine) {
+  ['intro', 'clear', 'report', 'fact', 'note'].forEach(function (id) { $(id).classList.add('hide'); });
+  $('introBoard').classList.add('hide');
+  $('bdMine').hidden = !mine;
+  if (mine) {
+    boardCells($('bdMyRow'), mine);
+    $('bdName').value = mine.who === WHO ? '' : mine.who;
+  }
+  renderRecordList();
+  $('board').classList.remove('hide');
+}
+
+$('introBoard').addEventListener('click', function () { showBoard(null); });
+
+// 서류 확인 → 명단
+$('retryBtn').addEventListener('click', function () { showBoard(lastRec); });
+$('retryBtn2').addEventListener('click', function () { showBoard(lastRec); });
+
+$('bdName').addEventListener('change', saveRecordName);
+window.addEventListener('storage', function (e) {
+  if ((!e.key || e.key.startsWith(recordPrefix)) && !$('board').classList.contains('hide')) renderRecordList();
+});
+$('bdBack').addEventListener('click', function () {
+  saveRecordName();
+  if (lastRec) newIdent();
+  state='intro';
+  $('board').classList.add('hide');
+  $('intro').classList.remove('hide');
+  $('introBoard').classList.remove('hide');
+});
 
 /* ══════════════════════════════════════════════════════════
  * 오더
@@ -3633,7 +3644,7 @@ function endRun(kind) {
   $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   Snd.hush(); Snd.setHum(0);
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  var rec = mark(DAY, kind==='truck' && riding ? 'driving' : kind);
+  mark(DAY, kind==='truck' && riding ? 'driving' : kind);
   var d = new Date();
   var when = d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '. ' +
              ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -3666,7 +3677,6 @@ function endRun(kind) {
     }
     setTimeout(function () { $('fact').classList.remove('hide'); }, 700);
   }
-  lastRec = rec;
 }
 
 function cleared() {
@@ -4822,30 +4832,11 @@ function init() {
     showStar(false);
   }
   function showStar(on) { $('introBoard').classList.toggle('hide', !on); }
-  function toIntro() {
-    ['clear', 'report', 'fact', 'board', 'note'].forEach(function (id) { $(id).classList.add('hide'); });
-    $('intro').classList.remove('hide');
-    showStar(true);
-  }
-
   $('startBtn').addEventListener('click', function () {
     // 안내문은 첫 근무에만 붙어 있습니다
     if (DAY > 1) { showStar(false); Snd.init(); Snd.warm(); start(); }
     else showNote();
   });
-  $('introBoard').addEventListener('click', function () { showBoard(null); });
-
-  // 서류 확인 → 명단
-  $('retryBtn').addEventListener('click', function () { showBoard(lastRec); });
-  $('retryBtn2').addEventListener('click', function () { showBoard(lastRec); });
-
-  // 명단 닫기 → 등록하고 처음부터. 새 사람으로 1일차입니다.
-  $('bdBack').addEventListener('click', function () {
-    if (pending) flush(($('bdName').value || '').trim(), false);
-    newIdent();
-    toIntro();
-  });
-
   // 키패드
   $('pad').addEventListener('click', function (e) {
     var k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
@@ -4866,11 +4857,20 @@ function init() {
 
   $('noteGo').addEventListener('click', function () { Snd.init(); Snd.warm(); start(); });
 
-  // 중간에 나가면 무단 조퇴. 문자를 받고 나가면 노쇼.
+  // A departure is provisional if the browser later restores the very same shift.
+  var departureRecord = null;
   window.addEventListener('pagehide', function () {
-    if ((state === 'play' || state === 'paji' || state === 'dispatch' || state === 'intercept') && elapsed > 30) mark(DAY, 'quit');
-    else if (state === 'over' && !$('clear').classList.contains('hide')) mark(DAY + 1, 'noshow');
-    if (pending) flush('', true);
+    if (lastRec) { saveRecordName(); return; }
+    if ((state === 'play' || state === 'paji' || state === 'dispatch' || state === 'intercept') && elapsed > 30)
+      departureRecord = mark(DAY, 'quit');
+    else if (state === 'over' && !$('clear').classList.contains('hide'))
+      departureRecord = mark(DAY + 1, 'noshow');
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted || !departureRecord) return;
+    try { localStorage.removeItem(recordPrefix + departureRecord.id); } catch (_) {}
+    sessionRecords.delete(departureRecord.id);
+    lastRec = null; departureRecord = null;
   });
 
   if (window.speechSynthesis) {
