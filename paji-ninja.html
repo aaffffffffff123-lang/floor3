@@ -167,7 +167,7 @@ const kraft=mat(0xffffff,{map:boardTexture(false)}), printed=mat(0xffffff,{map:b
 const steel=mat(0x8a9b9a,{metalness:.49,roughness:.42}), shadowSteel=mat(0x435451,{metalness:.30}),
  teal=mat(0x37645f), deepTeal=mat(0x244941), iron=mat(0x303d3c), black=mat(0x262b29), pale=mat(0xe8dcb5),
  yellow=mat(0xe2b856), warm=mat(0x997748), tape=mat(0xd59845,{roughness:.29}), tapeEdge=mat(0x9c692f),
- ink=mat(0x423322), red=mat(0xdf3c2e,{roughness:.4}), scar=mat(0x4c3524);
+ ink=mat(0x423322), red=mat(0xb91716,{roughness:.33}), scar=mat(0x4c3524);
 const lampMat = new THREE.MeshBasicMaterial({color:0xffebc2});
 scene.add(new THREE.HemisphereLight(0xfff4dd,0xa0aaa0,1.03));
 const sun=new THREE.DirectionalLight(0xffe7c7,1.53);sun.position.set(-3.4,8,4.2);sun.castShadow=true;
@@ -268,16 +268,49 @@ let layoutBlend=0, width=1,height=1, cameraFocus=0;
 const lookPoint=V(),ray=new THREE.Raycaster(), plane=new THREE.Plane(V(0,1,0),0);
 const knife=group(scene);
 function makeKnife(){
- // Blunt moulded delivery cutter with a short hooked tip, thumb grooves and a lanyard hole.
- const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(.064,.024);s.lineTo(.108,.077);
- s.lineTo(.092,.035);s.lineTo(.299,.007);s.quadraticCurveTo(.39,0,.414,.048);
- s.quadraticCurveTo(.452,.11,.368,.149);s.lineTo(.143,.166);
- s.quadraticCurveTo(.11,.169,.092,.143);s.lineTo(.058,.102);s.lineTo(.014,.087);s.lineTo(0,0);
- const hole=new THREE.Path();hole.absellipse(.356,.082,.027,.023,0,Math.PI*2,true);s.holes.push(hole);
- const mesh=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth:.032,bevelEnabled:true,bevelThickness:.007,bevelSize:.006,bevelSegments:2,steps:1,curveSegments:14}),red);
- mesh.rotation.x=-Math.PI/2;mesh.castShadow=true;knife.add(mesh);
- for(let i=0;i<4;i++){const rib=box(knife,.17+i*.028,.038,-.086,.009,.009,.07,red);rib.rotation.y=-.22;}
- knife.scale.setScalar(1.15);
+ // Draw in reference-image coordinates and keep the hooked tip at the swipe point.
+ const outline=new THREE.Shape();
+ outline.moveTo(78,324);
+ outline.bezierCurveTo(85,300,96,282,115,274);
+ outline.bezierCurveTo(128,268,149,264,163,264);
+ outline.bezierCurveTo(173,264,176,269,186,273);
+ outline.bezierCurveTo(201,281,219,284,239,286);
+ outline.bezierCurveTo(254,287,257,300,282,308);
+ outline.bezierCurveTo(308,317,344,322,367,327);
+ outline.bezierCurveTo(390,331,402,344,402,362);
+ outline.bezierCurveTo(403,384,395,397,379,402);
+ outline.bezierCurveTo(359,409,341,405,329,394);
+ outline.bezierCurveTo(318,382,309,380,294,381);
+ outline.bezierCurveTo(267,384,244,375,228,358);
+ outline.lineTo(198,345);
+ const teeth=[[198,338],[184,341],[185,330],[171,333],[173,322],[158,326],
+   [160,316],[143,321],[145,311],[130,316],[132,308],[116,314],[118,306],
+   [103,314],[99,310],[78,324]];
+ teeth.forEach(([x,y])=>outline.lineTo(x,y));
+ const small=new THREE.Path();
+ small.moveTo(309,345);small.bezierCurveTo(298,343,287,342,284,348);
+ small.bezierCurveTo(279,355,287,361,293,357);small.quadraticCurveTo(301,351,309,345);
+ const large=new THREE.Path();
+ large.moveTo(322,361);large.bezierCurveTo(334,355,348,350,358,354);
+ large.bezierCurveTo(371,357,368,370,358,374);
+ large.bezierCurveTo(343,380,338,369,322,361);
+ outline.holes.push(small,large);
+ const projection=group(knife);
+ projection.rotation.x=Math.PI/2;projection.scale.setScalar(.00187);
+ const geometry=new THREE.ExtrudeGeometry(outline,{depth:3,bevelEnabled:true,bevelThickness:1.1,bevelSize:1.05,bevelSegments:2,curveSegments:7});
+ geometry.translate(-78,-324,-3);
+ geometry.rotateZ(-.133);
+ const shell=new THREE.Mesh(geometry,red);shell.castShadow=true;shell.receiveShadow=true;projection.add(shell);
+ // The moulded lip catches the light along the spine of this red plastic tool.
+ const lip=new THREE.Shape();
+ lip.moveTo(93,298);lip.bezierCurveTo(122,278,163,278,191,294);
+ lip.quadraticCurveTo(204,301,217,311);lip.bezierCurveTo(185,290,160,284,136,286);
+ lip.quadraticCurveTo(112,287,93,299);
+ const lipGeometry=new THREE.ShapeGeometry(lip,8);
+ lipGeometry.translate(-78,-324,-4.3);lipGeometry.rotateZ(-.133);
+ const lipMat=mat(0xd33931,{roughness:.36,side:THREE.DoubleSide});
+ const ridge=new THREE.Mesh(lipGeometry,lipMat);
+ projection.add(ridge);
 }
 makeKnife();
 const audio={
@@ -343,7 +376,7 @@ function foldBox(c,shear,open){
  }
 }
 function benchHome(){return V(bench.position.x,tableY+.014,bench.position.z-.025);}
-function parkedKnife(){return benchHome().add(V(.88,.033,.56));}
+function parkedKnife(){return benchHome().add(V(.67,.012,.71));}
 function cartHome(n,c){
  const packet=n%3-1;
  return V(cart.position.x+packet*.033,deckY+.061+n*.058,
