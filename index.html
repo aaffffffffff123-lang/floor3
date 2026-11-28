@@ -1177,14 +1177,22 @@ function mazeGateAt(x, z) {
   }
   return -1;
 }
+function parkCartAtGate(i) {
+  // Left to one side of the opening, nose towards the stacks.
+  var g = mazeGates[i];
+  cart.x = g.x + g.fx * 2.2 + g.rx * 1.7; cart.z = g.z + g.fz * 2.2 + g.rz * 1.7; cart.dir = Math.atan2(-g.fx, -g.fz);
+  if (hitsBox(cart.x, cart.z, .4)) { cart.x = g.x + g.fx * 2.2 - g.rx * 1.7; cart.z = g.z + g.fz * 2.2 - g.rz * 1.7; }
+  cart.g.position.set(cart.x, 0, cart.z); cart.g.rotation.y = cart.dir;
+}
 function openMaze(i) {
+  if (cart.g.visible && !cart.parked) { cart.parked = true; parkCartAtGate(i); }
   mazeFrom = i; state = 'maze'; resetPads();
   Snd.hush(); Snd.setHum(0); if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
   ['btnRide', 'btnPick', 'btnRead', 'pickReticle', 'pickCue', 'safe', 'hint'].forEach(function (id) { $(id).classList.remove('on'); });
   var pda = !pdaUsedToday && Math.random() < 1 / 3;
   mazeFrame = document.createElement('iframe');
   mazeFrame.id = 'mazeFrame'; mazeFrame.title = '공파렛트 야적장';
-  mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=1';
+  mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=2';
   document.body.appendChild(mazeFrame); mazeFrame.focus();
 }
 function closeMaze() {
@@ -1196,7 +1204,7 @@ function standAtGate(i) {
   var g = mazeGates[i];
   player.x = g.x + g.fx * 2.4; player.z = g.z + g.fz * 2.4;
   player.yaw = Math.atan2(-g.fx, -g.fz); player.pitch = -0.04; player.speed = player.noise = 0;
-  cart.x = player.x - Math.sin(player.yaw) * 1.45; cart.z = player.z - Math.cos(player.yaw) * 1.45; cart.dir = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw));
+  if (!cart.parked) cart.x = player.x - Math.sin(player.yaw) * 1.45; cart.z = player.z - Math.cos(player.yaw) * 1.45; cart.dir = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw));
   updatePlayer(0);
 }
 function exitMaze(hadPda) {
@@ -1211,11 +1219,11 @@ function exitMaze(hadPda) {
       ORDER_SEC = elapsed + penalty + Math.max(95, Math.min(460, remaining));
       overCalled = false; overWait = 0; managerCooldown = Math.max(managerCooldown, 6);
       if (manager && manager.mode === 'chase') { manager.mode = 'search'; manager.age = 0; }
-      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다', 3000);
+      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다' + (cart.parked ? ' · 카트는 들어간 입구에' : ''), 3400);
       return;
     }
   }
-  hint('다른 야적장으로 나왔습니다', 2200);
+  hint(cart.parked ? '다른 야적장으로 나왔습니다 · 카트는 들어간 입구에 있습니다' : '다른 야적장으로 나왔습니다', 3000);
 }
 function caughtInMaze() {
   closeMaze(); standAtGate(mazeFrom); mazeAccident = true; endRun('truck');
@@ -3751,7 +3759,7 @@ var pickCaster = new THREE.Raycaster();
 var pickNdc = new THREE.Vector2();
 
 function canPickNow() {
-  return playable() && !assignment && !leftDesk && !riding && !shipping && order && !order.done &&
+  return playable() && !assignment && !leftDesk && !riding && !shipping && !cart.parked && order && !order.done &&
          !$('pda').classList.contains('up');
 }
 
@@ -4185,8 +4193,9 @@ function endRun(kind) {
     $('rFix').textContent=mazeAccident?'공파렛트 적치 구역 사이 통로의 보행자 출입을 금지하고 출입구를 막는다.'
       :onTruck?'주차 시 장비 열쇠를 회수하고 운전 승인 여부를 확인한다.'
       :'사고 지점의 보행 동선과 장비 동선을 확인하고 겹치는 구간에 통행 분리 조치를 한다.';
-    mazeAccident=false;
-    setTimeout(function () { $('report').classList.remove('hide'); }, 850);
+    var fromMaze=mazeAccident;mazeAccident=false;
+    if(fromMaze)$('report').classList.remove('hide');
+    else setTimeout(function () { $('report').classList.remove('hide'); }, 850);
   } else {
     Snd.tone(300, 0.5, 0.25, 'sine');
     var left = order.items.filter(function (x) { return !x.done; }).length;
@@ -4202,7 +4211,8 @@ function endRun(kind) {
       $('fWhat').textContent='파지 정리 후 피킹에 복귀하였으나 오더 '+order.no+'의 마감 시각까지 '+(left?'배정된 피킹 '+left+'건을 완료하지 못함.':'피킹을 마친 물품을 출고 라인에 인계하지 못함.');
       $('fSay').textContent=left?'마감 시각까지 배정 물량을 모두 담지 못했습니다.':'물품을 담았지만 마감 전에 출고 라인까지 가지 못했습니다.';
     }
-    setTimeout(function () { $('fact').classList.remove('hide'); }, 700);
+    if(kind==='paji')$('fact').classList.remove('hide');
+    else setTimeout(function () { $('fact').classList.remove('hide'); }, 700);
   }
 }
 
@@ -4518,14 +4528,14 @@ function updatePlayer(dt) {
       }
     }
     var sp = (WALK * Math.min(1, 0.55 + mag * 0.7) +
-              (RUN - WALK) * Math.max(0, (mag - 0.78) / 0.22)) * (cart.g.visible?CART_MUL:1);
+              (RUN - WALK) * Math.max(0, (mag - 0.78) / 0.22)) * (cart.g.visible&&!cart.parked?CART_MUL:1);
     var s = Math.sin(player.yaw), c = Math.cos(player.yaw);
     var dx = (-s) * (-mz) + c * mx, dz = (-c) * (-mz) + (-s) * mx;
     var n = Math.hypot(dx, dz) || 1;
     movePlayer(dx / n * sp * dt, dz / n * sp * dt);
     player.speed = sp;
     player.noise = Math.max(player.noise, sp > 2.4 ? 1 : 0.45);
-    if(cart.g.visible)Snd.wheel();
+    if(cart.g.visible&&!cart.parked)Snd.wheel();
   } else player.speed = 0;
   player.noise = Math.max(0, player.noise - dt * 0.7);
 
@@ -4538,6 +4548,11 @@ function updatePlayer(dt) {
   camera.rotateY(player.yaw); camera.rotateX(player.pitch);
 
   if(!cart.g.visible)return;
+  if(cart.parked){
+    // Walk back to where it was left and take hold of it again.
+    if(Math.hypot(cart.x-player.x,cart.z-player.z)<1.7&&!assignment){cart.parked=false;$('yardGuide').hidden=true;hint('카트를 다시 잡았습니다',1600);}
+    return;
+  }
   // 카트는 앞에서 밀고 갑니다
   var fx = player.x - Math.sin(player.yaw) * 1.45, fz = player.z - Math.cos(player.yaw) * 1.45;
   cart.x += (fx - cart.x) * (1 - Math.exp(-6.5 * dt));
@@ -4885,12 +4900,15 @@ function startIntercept(m){
 function closeOnWorker(dt){
   var m=manager,dx=m.x-player.x,dz=m.z-player.z,d=Math.hypot(dx,dz);
   var stop=Math.min(d,m.stopRange),normal=Math.max(d,.001);m.closeTime+=dt;
-  walkManager(m,player.x+dx/normal*stop,player.z+dz/normal*stop,1.08,dt);
+  walkManager(m,player.x+dx/normal*stop,player.z+dz/normal*stop,pajiFailCatch?1.4:1.08,dt);
   var yaw=Math.atan2(-dx,-dz)-player.yaw,blend=1-Math.exp(-5*dt);
   player.yaw+=Math.atan2(Math.sin(yaw),Math.cos(yaw))*blend;
   player.pitch+=(Math.atan2(1.59-camera.position.y,Math.max(.01,d))-player.pitch)*blend;
   camera.rotation.set(0,0,0);camera.rotateY(player.yaw);camera.rotateX(player.pitch);
   updateLabels();
+  if(pajiFailCatch&&((d<=m.stopRange+.025&&m.closeTime>=1.2)||m.closeTime>6)){
+    pajiFailCatch=false;state='play';endRun('paji');return;
+  }
   if(d<=m.stopRange+.025&&m.closeTime>=1.2){
     if(leftDesk || order.returnedFromPaji){
       state='play';
@@ -4980,7 +4998,7 @@ function captureAssignment(){
 function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';pajiFrame.title='파지 닌자';
-  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=roll6';document.body.appendChild(pajiFrame);
+  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=roll7';document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
@@ -4998,6 +5016,14 @@ function updateYardGuide(){
   var a=assignment,dx=pajiGate.x-player.x,dz=pajiGate.z-player.z;
   $('yardBearing').style.transform='rotate('+(Math.atan2(dx,-dz)+player.yaw)+'rad)';
   var label='파지 작업장 '+Math.round(Math.hypot(dx,dz))+'m · 밀림 '+a.missed+'/5';
+  if($('yardText').textContent!==label)$('yardText').textContent=label;
+}
+function updateCartGuide(){
+  if(!cart.parked||assignment){return;}
+  var dx=cart.x-player.x,dz=cart.z-player.z;
+  $('yardGuide').hidden=false;
+  $('yardBearing').style.transform='rotate('+(Math.atan2(dx,-dz)+player.yaw)+'rad)';
+  var label='두고 온 카트 '+Math.round(Math.hypot(dx,dz))+'m';
   if($('yardText').textContent!==label)$('yardText').textContent=label;
 }
 function stepOutside(){
@@ -5045,7 +5071,18 @@ function finishDayByPaji(){
   order.items.forEach(function(it){it.done=true;});order.done=true;renderPda();
   cleared();
 }
-var pajiRolls=0;
+var pajiRolls=0,pajiFailCatch=false;
+// Falling behind at the scrap desk: you turn round in the doorway and the supervisor is already walking over.
+function pajiCaught(){
+  if(riding)dismount();
+  resetPads();removeManager();
+  player.x=pajiGate.x;player.z=pajiGate.z-.3;player.yaw=Math.PI;player.pitch=-.02;player.speed=player.noise=0;
+  cart.g.visible=false;
+  camera.position.set(player.x,EYE,player.z);camera.rotation.set(0,0,0);camera.rotateY(player.yaw);camera.rotateX(player.pitch);
+  var sx=pajiGate.x+.6,sz=pajiGate.z+6;
+  manager=makePerson(sx,sz,'boss');manager.g.rotation.y=Math.atan2(player.x-sx,player.z-sz);
+  pajiFailCatch=true;startIntercept(manager);
+}
 function finishAssignment(outcome,missedOutside){
   var a=assignment,home=a.home,escaped=outcome==='lost'&&(a.outside||missedOutside);
   pajiRolls=a.rolls||0;
@@ -5059,7 +5096,7 @@ function finishAssignment(outcome,missedOutside){
     leftDesk=true;cart.g.visible=false;overCalled=true;overWait=0;managerCooldown=3;
     $('vig').className='';updateHud(999);hint('파지 작업 종료',1700);return;
   }
-  if(outcome==='lost'){endRun('paji');return;}
+  if(outcome==='lost'){pajiCaught();return;}
   var rolls=Math.max(1,Math.min(5,a.rolls||1));
   if(rolls>=5){finishDayByPaji();return;}
   order.returnedFromPaji=true;
@@ -5220,6 +5257,7 @@ function tick() {
     nearPark = findNearPark();
     $('btnRide').classList.toggle('on', !!(nearPark || riding));
     $('btnRide').textContent = riding ? '하차' : '탑승';
+    updateCartGuide();
     updateFigure(dt, !inRackZone);
     updateRackGlow(dt, !inRackZone);
     updatePA(dt, overdue, !inRackZone);
@@ -5250,7 +5288,7 @@ function tick() {
     nearPoster = (nearBay || riding) ? null : findNearPoster();
     $('btnRead').classList.toggle('on', !!nearPoster);
 
-    if (!assignment && !leftDesk && order.done && !shipping && dropZone &&
+    if (!assignment && !leftDesk && !cart.parked && order.done && !shipping && dropZone &&
         Math.hypot(dropZone.x - player.x, dropZone.z - player.z) < 3.4) {
       shipping = true;
       shipCart();
@@ -5542,7 +5580,7 @@ function updateRobots(dt) {
 
 function resetRun() {
   if(assignment)closeDesk();
-  leftDesk=false;managerCooldown=0;cart.g.visible=true;pdaUsedToday=false;
+  leftDesk=false;managerCooldown=0;cart.g.visible=true;cart.parked=false;pdaUsedToday=false;
   if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;

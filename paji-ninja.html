@@ -340,7 +340,7 @@ let loaded=0,current=null,phase='cut',tickTime=0,kick=0,active=null;
 let layoutBlend=0, width=1,height=1;
 let roll=1,rollsDone=0,savedStock=0,lostStock=0,styroCleared=0,musicOrigin=0;
 let seedBase=(Math.random()*4294967295)>>>0;
-const seen={styro:false,item:false,double:false,small:false};
+const seen={styro:false,item:false,double:false,small:false,tail:false};
 function level(){return (DAY-1)+(roll-1)*.6;}
 function tempo(){return Math.min(150,104+(roll-1)*5+(DAY-1)*2);}
 let BEAT=60/tempo();
@@ -605,6 +605,7 @@ function printTexture(variant){
 const printedSides=[0,1,2].map(v=>mat(0xffffff,{map:printTexture(v)}));
 const kraftTints=[0xffffff,0xf2e2cc,0xe8d3b6,0xfff3e6].map(c=>mat(c,{map:kraft.map}));
 const tapeLayer=mat(0xb8792f,{roughness:.33});
+const tapeLip=mat(0xf0c27a,{roughness:.22,side:THREE.DoubleSide}),slitDark=mat(0x24180f,{roughness:.9});
 const beadTex=texture(256,256,(g,w,h)=>{g.fillStyle='#f1f0ea';g.fillRect(0,0,w,h);
  for(let y=0;y<h;y+=9)for(let x=(y/9%2)*4.5;x<w;x+=9){g.fillStyle=rand()<.5?'rgba(180,182,170,.35)':'rgba(255,255,255,.8)';g.beginPath();g.arc(x+rand()*2,y+rand()*2,3.6+rand()*1.2,0,7);g.fill();}});
 const styroMat=mat(0xffffff,{map:beadTex,roughness:.96}),styroLid=mat(0xf6f5ef,{map:beadTex,roughness:.96});
@@ -614,9 +615,9 @@ const iceLabelMat=mat(0xffffff,{map:iceLabel});
 
 const BINS=26;
 const KINDS={
- small:{w:[.92,1.18],d:[.56,.72],h:[.48,.66],tape:'I',window:.66},
+ small:{w:[.92,1.18],d:[.56,.72],h:[.48,.66],tape:'I',window:.9},
  mid:{w:[1.55,1.85],d:[.78,.92],h:[.80,1.10],tape:'H',window:1},
- long:{w:[1.85,2.08],d:[.46,.56],h:[.40,.52],tape:'I',window:.74},
+ long:{w:[1.85,2.08],d:[.46,.56],h:[.40,.52],tape:'I',window:1},
  big:{w:[1.80,1.96],d:[.90,1.00],h:[.94,1.08],tape:'H',window:1.34,double:true},
  styro:{w:[1.30,1.58],d:[.82,.98],h:[.66,.84],tape:'S',window:.78}
 };
@@ -644,9 +645,13 @@ function seamPath(g,a,b,layers){
  const delta=b.clone().sub(a),len=delta.length();
  const holder=group(g);holder.position.copy(a);holder.rotation.y=-Math.atan2(delta.z,delta.x);
  box(holder,len*.5,-.001,0,len,.002,.010,tapeEdge,false);
- const slit=group(holder),slices=new THREE.InstancedMesh(unit,scar,BINS);
+ const slit=group(holder),slices=new THREE.InstancedMesh(unit,slitDark,BINS);
  slices.instanceMatrix.setUsage(THREE.DynamicDrawUsage);slices.frustumCulled=false;slit.add(slices);
- const seam={a,b,len,slices,bits:new Uint8Array(BINS),hits:0,cut:false,layers,tape:null};
+ // The split tape curls up on both sides of the cut, with ragged edges.
+ const lips=new THREE.InstancedMesh(unit,tapeLip,BINS*2);
+ lips.instanceMatrix.setUsage(THREE.DynamicDrawUsage);lips.frustumCulled=false;slit.add(lips);
+ const jag=Array.from({length:BINS*3},()=>Math.random());
+ const seam={a,b,len,slices,lips,jag,bits:new Uint8Array(BINS),hits:0,cut:false,layers,tape:null};
  for(let k=0;k<BINS;k++)setSlit(seam,k,false);return seam;
 }
 function createStyro(n,plan){
@@ -684,11 +689,29 @@ function createCarton(n){
  const marks=group(body),endX=w/2-.045,y=h+.025;
  const paths=K.tape==='H'?[[-endX,-d/2,-endX,d/2],[endX,-d/2,endX,d/2],[-endX,0,endX,0]]:[[-w/2+.03,0,w/2-.03,0]];
  const seams=paths.map(([x1,z1,x2,z2],i)=>seamPath(marks,V(x1,y,z1),V(x2,y,z2),K.double&&i===paths.length-1?2:1));
+ // A single strip still wraps over both end edges and holds the flaps there: those two short tails need their own cut.
+ if(K.tape==='I')for(const sx of [-1,1]){
+   const tx=sx*(w/2-.055),tail=seamPath(marks,V(tx,y,-.16),V(tx,y,.16),1);tail.tail=true;seams.push(tail);
+   box(marks,sx*(w/2-.03),y-.019,0,.07,.006,.055,tape);
+   for(let k=0;k<5;k++)box(marks,tx,y-.016,-.16+.032+k*.064,.018,.004,.038,ink,false);
+ }
  const need=seams.reduce((t,s)=>t+s.layers,0);
  return {serial:n,kind,root,body,w,d,h,yaw:plan.yaw,panels,feet,seams,marks,count:0,need,item:plan.item,layerMeshes};
 }
 const tempPose=new THREE.Object3D();
-function setSlit(s,i,on){tempPose.position.set(s.len*(i+.5)/BINS,.005,0);tempPose.scale.set(on?s.len/BINS*1.05:0,.004,on?.023:0);tempPose.updateMatrix();s.slices.setMatrixAt(i,tempPose.matrix);s.slices.instanceMatrix.needsUpdate=true;}
+function setSlit(s,i,on){
+ const j=s.jag,x=s.len*(i+.5)/BINS,step=s.len/BINS*1.06,gap=.02+j[i*3]*.016,off=(j[i*3+1]-.5)*.006;
+ tempPose.rotation.set(0,(j[i*3+2]-.5)*.18,0);
+ tempPose.position.set(x,.005,off);tempPose.scale.set(on?step:0,.004,on?gap:0);tempPose.updateMatrix();s.slices.setMatrixAt(i,tempPose.matrix);
+ for(let side=0;side<2;side++){
+   const sg=side?1:-1,lift=.3+j[(i*3+side+1)%(BINS*3)]*.45,w=.014+j[(i*3+side)%(BINS*3)]*.012;
+   tempPose.rotation.set(sg*lift,(j[(i*3+side*2)%(BINS*3)]-.5)*.14,0);
+   tempPose.position.set(x,.008+w*.35*Math.sin(lift),off+sg*(gap/2+w*.45));
+   tempPose.scale.set(on?step:0,.0025,on?w:0);tempPose.updateMatrix();s.lips.setMatrixAt(i*2+side,tempPose.matrix);
+ }
+ tempPose.rotation.set(0,0,0);
+ s.slices.instanceMatrix.needsUpdate=true;s.lips.instanceMatrix.needsUpdate=true;
+}
 function foldBox(c,shear,open){
  if(c.styro)return;
  const ang=shear*1.545,dx=c.d*Math.sin(ang),dz=c.d*Math.cos(ang);
@@ -1183,7 +1206,7 @@ function cutMotion(p){
  trace(last,p);
  placeKnife(p,last);
  let chosen=stroke.seam,best=-1;
- const shortest=Math.min(...c.seams.map(s=>Math.abs(pathOnScreen(s).len)));
+ const shortest=Math.min(...c.seams.filter(s=>!s.tail).map(s=>Math.abs(pathOnScreen(s).len)));
  const tol=clamp(shortest*.20,10,pointerFine()?17:25);
  if(chosen===null){
    for(let i=0;i<c.seams.length;i++){
@@ -1216,6 +1239,7 @@ function cutMotion(p){
          }else{
            s.cut=true;for(let k=0;k<BINS;k++)setSlit(s,k,true);
            if(c.count>=c.need)sendCarton('good');
+           else if(!s.tail&&c.seams.some(t=>t.tail&&!t.cut)&&!seen.tail){seen.tail=true;flashHelp('양 끝 모서리에 남은 테이프도 끊어야 열립니다',2.8);}
          }
        }
      }
