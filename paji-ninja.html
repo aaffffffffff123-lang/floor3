@@ -9,9 +9,9 @@
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#242927;color:#fcf3dc;font-family:system-ui,"Malgun Gothic",sans-serif}body{touch-action:none;user-select:none;-webkit-user-select:none}canvas{display:block}#world{width:100%;height:100%;touch-action:none}#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#111914aa,transparent 22%,transparent 82%,#18201b80)}header{position:fixed;top:max(17px,env(safe-area-inset-top));left:max(20px,env(safe-area-inset-left));right:max(20px,env(safe-area-inset-right));display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none}h1{position:relative;margin:0;font-size:clamp(29px,4.7vw,57px);letter-spacing:-.11em;font-weight:1000;line-height:1.05;transform:skew(-9deg);text-shadow:1px 2px 0 #151916,2px 3px 0 #151916}h1:after{content:"";display:block;width:76%;height:4px;background:#f14a30;clip-path:polygon(2% 43%,100% 0,94% 85%,0 100%);margin:3px 0 0 13%}.tools{display:flex;align-items:center;gap:12px}.count{font-size:12px;text-shadow:0 2px 4px #000;font-weight:700;white-space:nowrap}.count b{margin:0 2px 0 6px;font:800 clamp(22px,3.5vw,34px) ui-monospace,monospace;color:#fff5da}.count em{font:600 13px ui-monospace,monospace;color:#e9e4d0}.count.pop b{color:#f4bb74}button{font-family:inherit;font-weight:700;font-size:14px;color:inherit;cursor:pointer;touch-action:manipulation}#sound{width:43px;height:43px;background:#29322bd9;border:1px solid #c5c2ac73;border-radius:50%;display:grid;place-items:center;pointer-events:auto}#sound svg{width:21px;height:21px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-width:1.8}#sound .off{display:none}#sound[aria-pressed=false] .on{display:none}#sound[aria-pressed=false] .off{display:block}
 footer{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);display:grid;justify-items:center;gap:7px;pointer-events:none}#help{margin:0;text-align:center;color:#fff5dc;background:#17231de8;border:1px solid #b0aa865c;border-radius:4px;padding:9px 15px;font-size:clamp(12px,2.8vw,15px);font-weight:660;letter-spacing:-.03em;box-shadow:0 2px 10px #0003}#again{border:1px solid #ffdf99;background:#f6dc9e;color:#302b20;padding:10px 25px;border-radius:4px;font:800 15px system-ui;pointer-events:auto}#error{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#26322e;padding:30px;line-height:1.7}#error button{padding:8px;background:#38433e;border:1px solid #aaa} [hidden]{display:none!important}
 @media(max-height:460px){header{top:8px}footer{bottom:7px}#help{padding:5px 12px}#sound{width:36px;height:36px}}
-.tools{gap:9px}.metrics{display:flex;align-items:center;gap:11px;background:#18211cd9;border:1px solid #b8b7a44d;border-radius:4px;padding:6px 10px}.count{display:flex;align-items:baseline;gap:3px}.count b{margin:0;font-size:clamp(17px,2.3vw,27px)}.count em{font-size:11px}.miss b{color:#ffac77}.miss{border-left:1px solid #bbb6a156;padding-left:9px}#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#deskToggle,#go{color:#f9eed5;background:#23332bec;border:1px solid #c6c8a981;border-radius:4px;padding:9px 13px;min-height:40px;font:700 14px system-ui;pointer-events:auto}#deskToggle{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}#go{background:#f1d59e;color:#282e23}#meter{height:7px;width:min(205px,44vw);background:#18221ee6;display:flex;gap:3px;padding:1px;box-shadow:0 0 0 1px #ece0bf6b}#meter i{flex:1;background:#c6daa1}#meter.urgent i{background:#ff986b}#meter i.spent{background:#46504a}#walkPad{position:fixed;bottom:max(23px,env(safe-area-inset-bottom));left:22px;border:1px solid #f5efd77a;border-radius:50%;background:#18261c77;width:81px;height:81px;pointer-events:none}#thumb{position:absolute;left:25px;top:25px;width:29px;height:29px;border:1px solid #f9efcd8c;border-radius:50%;background:#d6dcca55}body.away #deskToggle{left:auto;right:max(12px,env(safe-area-inset-right))}body.away #hudMeters{visibility:hidden}body.away #meter{display:none}#again{margin-bottom:4px}#help:empty{display:none}footer{bottom:max(18px,env(safe-area-inset-bottom));gap:9px}body.away footer{bottom:112px}body.ready footer,body.result footer{bottom:65px}body.running:not(.away) footer{bottom:62px}#deskToggle:disabled{opacity:.65}#beatLabel{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff5dc;font-size:11px;font-weight:760;text-shadow:0 1px 5px #171b17;background:#1e2821ae;border-radius:4px;padding:6px 11px}
+.tools{gap:9px}.metrics{display:flex;align-items:center;gap:11px;background:#18211cd9;border:1px solid #b8b7a44d;border-radius:4px;padding:6px 10px}.count{display:flex;align-items:baseline;gap:3px}.count b{margin:0;font-size:clamp(17px,2.3vw,27px)}.count em{font-size:11px}.miss b{color:#ffac77}.miss{border-left:1px solid #bbb6a156;padding-left:9px}#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#deskToggle,#go{color:#f9eed5;background:#23332bec;border:1px solid #c6c8a981;border-radius:4px;padding:9px 13px;min-height:40px;font:700 14px system-ui;pointer-events:auto}#deskToggle{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}#go{background:#f1d59e;color:#282e23}#meter{height:7px;width:min(205px,44vw);background:#18221ee6;display:flex;gap:3px;padding:1px;box-shadow:0 0 0 1px #ece0bf6b}#meter i{flex:1;background:#c6daa1}#meter.urgent i{background:#ff986b}#meter i.spent{background:#46504a}#again{margin-bottom:4px}#help:empty{display:none}footer{bottom:max(18px,env(safe-area-inset-bottom));gap:9px}body.ready footer,body.result footer{bottom:65px}body.running footer{bottom:62px}#beatLabel{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff5dc;font-size:11px;font-weight:760;text-shadow:0 1px 5px #171b17;background:#1e2821ae;border-radius:4px;padding:6px 11px}
 @media(max-width:560px){header{left:12px;right:12px;top:max(10px,env(safe-area-inset-top))}.metrics{gap:5px;padding:5px 6px}.count{font-size:11px}.miss{padding-left:6px}#sound{width:37px;height:37px}.tools{gap:6px}}
-@media(max-height:460px){body.ready footer,body.result footer,body.running:not(.away) footer{bottom:8px}footer{gap:3px}#help{font-size:11px}#beatLabel{padding:3px 7px;gap:2px}}
+@media(max-height:460px){body.ready footer,body.result footer,body.running footer{bottom:8px}footer{gap:3px}#help{font-size:11px}#beatLabel{padding:3px 7px;gap:2px}}
 #splash{position:fixed;inset:0;z-index:4;display:grid;align-content:center;justify-items:center;padding:15px 17px;gap:clamp(14px,2.7vh,27px);background:radial-gradient(ellipse at 50% 47%,rgba(22,29,20,.80) 0%,rgba(16,26,20,.79) 34%,rgba(11,21,16,.62) 69%,rgba(9,17,13,.75));isolation:isolate;text-align:center}
 #splash::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.28;background:repeating-linear-gradient(0deg,transparent 0 3px,#0a0c0a45 3px 4px);pointer-events:none}
 #splash h2{width:min(750px,88vw,134vh);line-height:0;margin:0;filter:drop-shadow(0 7px 6px #070e0abb)}
@@ -26,7 +26,7 @@ body.ready header{z-index:5;justify-content:flex-end}body.ready header h1,body.r
 <body class="ready">
 <canvas id="world" aria-label="박스 테이프를 손가락이나 마우스로 그어 자르는 3D 작업대"></canvas><div id="shade"></div><canvas id="fx" aria-hidden="true"></canvas>
 <header><h1>파지닌자</h1><div class="tools"><div class="metrics" id="hudMeters"><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span></div><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
-<div id="walkPad" hidden><i id="thumb"></i></div><button type="button" id="deskToggle">자리 뜨기</button><footer><div id="beatLabel" hidden>다음 박스<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><p id="help" role="status">양 끝과 가운데, 테이프를 따라 그으세요.</p><button id="again" type="button" hidden>한 롤 더 채우기</button></footer>
+<button type="button" id="deskToggle">자리 뜨기</button><footer><div id="beatLabel" hidden>다음 박스<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><p id="help" role="status">양 끝과 가운데, 테이프를 따라 그으세요.</p><button id="again" type="button" hidden>한 롤 더 채우기</button></footer>
 <section id="splash" aria-label="파지 닌자 시작 화면"><h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 702 200" role="img" aria-label="파지 닌자" preserveAspectRatio="xMidYMid meet">
   <title>파지 닌자</title>
   <defs>
@@ -415,17 +415,14 @@ function makeKnife(){
 }
 makeKnife();
 // One note number and duration per onset, grouped in eight-bar phrases.
+// A falling semitone over a D pedal. Two empty beats leave room for cardboard and voice.
 const tune=[
- [[0,71,2],[3,74,1],[4,76,2],[7,74,1]],
- [[0,69,3],[4,67,2],[6,69,1]],
- [[0,71,2],[3,74,1],[4,78,3]],
- [[0,76,2],[2,74,2],[5,71,2]],
- [[0,71,2],[3,74,1],[4,76,2],[6,79,2]],
- [[0,78,3],[4,74,1],[6,71,2]],
- [[0,69,2],[3,71,1],[4,74,2]],
- [[0,71,3],[4,67,3]]
+ [[0,65,3],[5,64,1],[6,62,2]], [[2,60,2],[5,57,3]],
+ [[0,58,3],[4,57,2]], [[0,55,2],[4,61,3]],
+ [[0,62,3],[5,65,1],[6,64,2]], [[1,60,3],[6,58,2]],
+ [[0,57,3],[5,55,2]], [[0,61,2],[4,62,3]]
 ];
-const harmony=[[55,62],[52,59],[59,66],[52,59],[55,62],[50,57],[57,64],[55,62]];
+const harmony=[[50,57],[50,53],[46,53],[45,52],[50,57],[48,55],[43,50],[45,52]];
 const hz=midi=>440*Math.pow(2,(midi-69)/12);
 const audio={
  ctx:null,bus:null,enabled:true,step:-1,buffers:[],
@@ -487,7 +484,7 @@ const audio={
    // A narrow pulse with soft upper harmonics, like a quiet handheld sound chip.
    if(!this.wave){
      const re=new Float32Array(11),im=new Float32Array(11);
-     for(let k=1;k<im.length;k++)im[k]=2*Math.sin(Math.PI*k*.30)/(Math.PI*k)*Math.exp(-.15*k);
+     for(let k=1;k<im.length;k++)im[k]=2*Math.sin(Math.PI*k*.30)/(Math.PI*k)*Math.exp(-.34*k);
      this.wave=a.createPeriodicWave(re,im);
    }
    o.setPeriodicWave(this.wave);o.frequency.setValueAtTime(hz(midi),t);
@@ -503,16 +500,16 @@ const audio={
    while((this.step+1)*eighth<=clock+.12){
      const s=++this.step,t=a.currentTime+Math.max(.005,s*eighth-clock),slot=s%8,bar=Math.floor(s/8)%tune.length;
      const lead=tune[bar].find(note=>note[0]===slot);
-     if(lead)this.chip(lead[1],lead[2]*eighth*.90,t,.084);
+     if(lead)this.chip(lead[1],lead[2]*eighth*.94,t,.067);
      if(slot===0||slot===4){
        const bass=hz(harmony[bar][slot===0?0:1]-12);this.tone(bass,bass,.40,slot===0?.087:.055,t,'triangle');
      }
-     if(slot===2||slot===6){
-       const bell=hz(harmony[bar][slot===2?1:0]+12);this.tone(bell,bell,.26,.033,t,'sine');
+     if(slot===6 && bar%2===0){
+       const bell=hz(harmony[bar][1]);this.tone(bell,bell,.46,.024,t,'sine');
      }
-     if(slot===0)this.tone(105,47,.12,.076,t);
-     if(slot===4)this.paper(.065,1550,.074,t);
-     if(slot===2||slot===6||bar%2===1&&slot===7)this.paper(.036,4700,.030,t);
+     if(slot===0)this.tone(85,42,.16,.058,t);
+     if(slot===4)this.paper(.065,1120,.043,t);
+     if(slot===2||slot===6)this.paper(.035,2800,.016,t);
    }
  }
 };
@@ -551,7 +548,7 @@ function createCarton(n){
    const seam={a,b,len,slices,bits:new Uint8Array(BINS),hits:0,cut:false};
    for(let k=0;k<BINS;k++)setSlit(seam,k,false);seams.push(seam);
  });
- return {root,body,w,d,h,yaw,panels,seams,marks,count:0};
+ return {serial:n,root,body,w,d,h,yaw,panels,seams,marks,count:0};
 }
 const tempPose=new THREE.Object3D();
 function setSlit(s,i,on){tempPose.position.set(s.len*(i+.5)/BINS,.005,0);tempPose.scale.set(on?s.len/BINS*1.05:0,.004,on?.023:0);tempPose.updateMatrix();s.slices.setMatrixAt(i,tempPose.matrix);s.slices.instanceMatrix.needsUpdate=true;}
@@ -575,18 +572,7 @@ function cartHome(n,c){
 const BEAT=60/104, LIMIT=5;
 const missed=[], outgoing=[];
 let round='ready',away=false,missCount=0,issued=0,deadline=Infinity,nextFeed=Infinity,arrivedAt=-2,windowSize=8,warningPlayed=false;
-let walkMix=0,stepPhase=0,lastMeter=-1,lastClose=null,baseWidth=7;
-const walker=group(scene),person=group(walker),walkerPos=V(),axes={x:0,y:0},keys=new Set();
-const jacket=mat(0xc6bd67),pants=mat(0x34413f),skin=mat(0xba9476),glove=mat(0xd3c9af);
-const legs=[];
-for(const side of [-1,1]){
- const leg=group(person);leg.position.set(side*.095,.59,0);legs.push(leg);
- box(leg,0,-.205,0,.145,.42,.18,pants);box(leg,0,-.465,.035,.17,.11,.26,black);
- box(person,side*.235,.85,.009,.12,.36,.14,pants);box(person,side*.238,.66,.02,.115,.115,.14,glove);
-}
-box(person,0,.86,0,.36,.49,.25,jacket);box(person,0,.79,0,.375,.044,.256,pale);
-box(person,0,1.23,.017,.24,.245,.24,skin);box(person,0,1.36,.012,.27,.085,.26,iron);box(person,0,1.34,.13,.26,.03,.14,iron);
-walker.visible=false;
+let lastMeter=-1,baseWidth=7;
 const feed=group(scene);
 box(feed,-1.66,.71,0,1.28,.08,1.32,iron);
 for(let i=0;i<6;i++){
@@ -606,7 +592,6 @@ batch(feederHand);feederHand.visible=false;
 const rejectBase=group(scene);
 const laneTex=texture(256,256,(g,w,h)=>{g.strokeStyle='#d7b56b';g.lineWidth=9;for(let i=0;i<4;i++){g.save();g.translate(i%2?w:0,i>1?h:0);g.scale(i%2?-1:1,i>1?-1:1);g.beginPath();g.moveTo(5,57);g.lineTo(5,5);g.lineTo(57,5);g.stroke();g.restore();}});
 const lane=new THREE.Mesh(new THREE.PlaneGeometry(1.96,2.58),new THREE.MeshBasicMaterial({map:laneTex,transparent:true,depthWrite:false}));lane.rotation.x=-Math.PI/2;lane.position.y=.018;lane.userData.paintLayer=-3;rejectBase.add(lane);
-const bounds={left:-8.5,right:8.5,back:-5.55,front:7};
 function pileHome(i,c){
  const base=rejectBase.position, lower=missed[i%2];
  const level=Math.floor(i/2);
@@ -688,17 +673,14 @@ function animateFlight(f){
  batch(c.body);return true;
 }
 function updatePanel(){
- const end=round==='won'||round==='lost',near=nearDesk();document.body.classList.toggle('away',away);document.body.classList.toggle('result',end&&!away);
- $('again').hidden=!end||away;$('again').textContent=round==='won'?'피킹으로 복귀':onShift?'작업 종료':'다시 작업하기';
- $('splash').hidden=round!=='ready';
- $('go').hidden=round!=='ready'||away;$('beatLabel').hidden=away||end||round==='ready';
- $('walkPad').hidden=!away;$('deskToggle').disabled=away&&!near;
- $('deskToggle').textContent=away?(near?'작업대로':'작업대로 가까이 가기'):'자리 뜨기';
- if(away)showHelp(near?'드래그하거나 방향키로 이동':'');
- else if(end)showHelp(round==='lost'?'파지 작업 탈락 · 통박스 5개':'파지 30장 적재 완료');
+ const end=round==='won'||round==='lost';
+ document.body.classList.toggle('result',end);
+ $('again').hidden=!end;$('again').textContent=round==='won'?'피킹으로 복귀':onShift?'작업 종료':'다시 작업하기';
+ $('splash').hidden=round!=='ready';$('go').hidden=round!=='ready';
+ $('beatLabel').hidden=end||round==='ready';$('deskToggle').hidden=round!=='live';
+ if(end)showHelp(round==='lost'?'파지 작업 탈락 · 통박스 5개':'파지 30장 적재 완료');
  else if(round==='ready')showHelp('양 끝과 가운데를 그으세요. 통박스 5개가 밀리면 탈락.');
  else showHelp('');
- lastClose=near;
 }
 function paintMeter(){
  if(away||$('beatLabel').hidden)return;
@@ -711,7 +693,7 @@ function paintMeter(){
 function finish(){
  round=loaded===TARGET?'won':'lost';phase='done';updatePanel();
  if(round==='won'&&audio.ready()){
-   const t=audio.ctx.currentTime;[67,71,74,79].forEach((n,i)=>audio.chip(n,i===3?.40:.14,t+i*.12,.09));
+   const t=audio.ctx.currentTime;[57,62,65,62].forEach((n,i)=>audio.chip(n,i===3?.40:.14,t+i*.12,.09));
  }
 }
 function advanceRound(){
@@ -723,54 +705,89 @@ function advanceRound(){
  if(round==='live'&&!current&&tickTime>=nextFeed)issue();
  paintMeter();
 }
-function nearDesk(){return Math.hypot(walkerPos.x-bench.position.x,walkerPos.z-(bench.position.z+1.45))<1.75;}
-function changeStation(){
- if(away&&!nearDesk())return;
- if(round==='ready')return;audio.start();cancelStroke();releaseWalk();clearFx();
- away=!away;
- if(away){walkerPos.set(bench.position.x,0,bench.position.z+1.55);walker.rotation.y=0;person.rotation.y=0;}
- walker.visible=away;walker.position.copy(walkerPos);
- redrawUntil=performance.now()+800;updatePanel();
+// The standalone page transfers its desk once. During an assigned shift the
+// same iframe stays alive, including every cut and every carton in flight.
+const parentOrigin=location.protocol==='file:'?'*':location.origin;
+let outsideStamp=0;
+function reportDesk(type, fields={}){
+ if(onShift)window.parent.postMessage({type,...fields},parentOrigin);
 }
-function blocks(x,z){
- const inside=(cx,cz,hw,hd)=>Math.abs(x-cx)<hw+.19&&Math.abs(z-cz)<hd+.19;
- return x<bounds.left||x>bounds.right||z<bounds.back||z>bounds.front||
-   inside(bench.position.x,bench.position.z,1.38,.99)||inside(feed.position.x-1.85,feed.position.z,.48,.67)||
-   inside(cart.position.x,cart.position.z,cartW/2,cartD/2)||
-   (missCount>0&&inside(rejectBase.position.x,rejectBase.position.z,.90,1.01))||
-   inside(-2.16,-3.49,1.39,.40)||[[-4.75,-4.7],[4.27,-4.7]].some(p=>inside(p[0],p[1],1.96,.51));
+function deskCounts(){return {loaded,missed:missCount};}
+function deskSnapshot(){
+ const actions=Array(issued-(current?1:0));
+ for(const c of decked)actions[c.serial]=1;
+ for(const c of missed)actions[c.serial]=0;
+ for(const f of outgoing)actions[f.c.serial]=[+f.good,f.start,f.duration];
+ return {v:1,actions,time:tickTime,feed:nextFeed,deadline,arrivedAt,windowSize,
+   seams:current?current.seams.map(s=>Array.from(s.bits).join('')):null,sound:audio.enabled};
 }
-function walk(dt){
- if(!away)return;
- let x=axes.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
- let y=axes.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
- const mag=Math.hypot(x,y),rate=Math.min(1,mag)*2.88*dt;
- if(mag>.07){x/=mag;y/=mag;const ang=Math.atan2(1.65+layoutBlend*1.3,6.7);
-   const dx=(Math.cos(ang)*x+Math.sin(ang)*y)*rate,dz=(-Math.sin(ang)*x+Math.cos(ang)*y)*rate;
-   if(!blocks(walkerPos.x+dx,walkerPos.z))walkerPos.x+=dx;
-   if(!blocks(walkerPos.x,walkerPos.z+dz))walkerPos.z+=dz;
-   person.rotation.y=Math.atan2(dx,dz);stepPhase+=rate*8;
+function restoreDesk(s){
+ if(!s||s.v!==1||!Array.isArray(s.actions)||s.actions.length>TARGET+LIMIT-2||
+    !Number.isFinite(s.time)||s.time<0||s.time>86400||
+    !(s.seams===null||Array.isArray(s.seams)&&s.seams.length===3&&s.seams.every(x=>typeof x==='string'&&/^[01]{26}$/.test(x))))return false;
+ const good=a=>Array.isArray(a)?a[0]:a;
+ if(!s.actions.every(a=>[0,1].includes(good(a))&&(!Array.isArray(a)||a.length===3&&Number.isFinite(a[1])&&a[1]>=0&&a[1]<=s.time&&a[2]>.01&&a[2]<=2))||
+    s.actions.filter(a=>good(a)===1).length>=TARGET||s.actions.filter(a=>good(a)===0).length>=LIMIT||
+    !Number.isFinite(s.arrivedAt)||!Number.isFinite(s.windowSize)||s.windowSize<4||s.windowSize>12||
+    !Number.isFinite(s.seams?s.deadline:s.feed))return false;
+ scene.remove(current.root);current=null;tickTime=s.time;issued=0;
+ round='live';phase='feed';audio.enabled=s.sound!==false;
+ document.body.classList.replace('ready','running');$('sound').setAttribute('aria-pressed',String(audio.enabled));
+ $('sound').setAttribute('aria-label',audio.enabled?'소리 끄기':'소리 켜기');
+ let passed=0,rejected=0;
+ for(const a of s.actions){
+   const c=createCarton(issued++),ok=!!good(a);
+   foldBox(c,0,0);c.root.position.copy(benchHome());c.root.rotation.y=c.yaw;
+   if(ok)c.marks.visible=false;
+   const f={c,good:ok,index:ok?passed++:rejected++,start:Array.isArray(a)?a[1]:tickTime-2,
+      duration:Array.isArray(a)?a[2]:1,origin:c.root.position.clone(),angles:c.root.rotation.clone()};
+   if(!animateFlight(f))outgoing.push(f);
  }
- walker.position.copy(walkerPos);legs.forEach((l,i)=>l.rotation.x=mag>.07?Math.sin(stepPhase+i*Math.PI)*.42:0);
- if(lastClose!==nearDesk())updatePanel();
+ if(s.seams){
+   issue(true);
+   current.seams.forEach((seam,i)=>{
+     for(let j=0;j<BINS;j++){seam.bits[j]=Number(s.seams[i][j]);seam.hits+=seam.bits[j];}
+     seam.cut=seam.hits>=Math.ceil(BINS*.8);if(seam.cut)current.count++;
+     for(let j=0;j<BINS;j++)setSlit(seam,j,seam.cut||!!seam.bits[j]);
+   });
+ }
+ arrivedAt=s.arrivedAt;deadline=s.deadline??Infinity;nextFeed=s.feed??Infinity;windowSize=s.windowSize;
+ away=true;outsideStamp=performance.now();updatePanel();return true;
 }
-let walkPointer=null,walkOrigin=null;
-function releaseWalk(){
- const id=walkPointer;walkPointer=null;axes.x=axes.y=0;keys.clear();
- if(id!=null&&canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
- $('thumb').style.transform='';$('walkPad').style.left='';$('walkPad').style.top='';$('walkPad').style.bottom='';
+function leaveDesk(){
+ if(away||round!=='live')return;
+ releaseInput();away=true;outsideStamp=performance.now();
+ if(audio.ctx)audio.ctx.suspend().catch(()=>{});
+ if(onShift){reportDesk('paji-leave',deskCounts());return;}
+ location.replace('./index.html#paji-yard='+encodeURIComponent(JSON.stringify(deskSnapshot())));
 }
-function enterWalkDrag(e){
- if(walkPointer!=null)return;
- walkPointer=e.pointerId;walkOrigin={x:e.clientX,y:e.clientY};
- const pad=$('walkPad');pad.style.left=(walkOrigin.x-41)+'px';pad.style.top=(walkOrigin.y-41)+'px';pad.style.bottom='auto';
- canvas.setPointerCapture(e.pointerId);e.preventDefault();
+// A hidden iframe's animation frames may stop. The visible warehouse wakes
+// the actual carton simulation, so a half-cut box keeps its original deadline.
+function advanceOutside(){
+ if(!away||round==='lost'||round==='won'||document.hidden)return;
+ const now=performance.now();let remaining=Math.min(100,(now-outsideStamp)/1000);outsideStamp=now;
+ const prevLoaded=loaded,prevMissed=missCount;
+ while(remaining>.00001 && round!=='lost' && round!=='won'){
+   const dt=Math.min(remaining,.05);tickTime+=dt;remaining-=dt;poseIncoming();advanceRound();
+ }
+ if(prevLoaded!==loaded||prevMissed!==missCount)reportDesk('paji-count',deskCounts());
+ if(round==='lost'||round==='won')reportDesk('paji-finished',{outcome:round});
 }
-function walkDrag(e){const x=e.clientX-walkOrigin.x,y=e.clientY-walkOrigin.y,d=Math.max(34,Math.hypot(x,y));axes.x=x/d;axes.y=y/d;
- $('thumb').style.transform='translate('+axes.x*26+'px,'+axes.y*26+'px)';}
-$('deskToggle').addEventListener('click',changeStation);$('go').addEventListener('click',startRound);
-window.addEventListener('keydown',e=>{if(away&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase())){keys.add(e.key.toLowerCase());e.preventDefault();}});
-window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener('message',e=>{
+ if(!onShift||e.source!==window.parent||e.origin!==location.origin||!e.data)return;
+ const type=e.data.type;
+ if(type==='paji-restore'&&round==='ready'){
+   if(!restoreDesk(e.data.snapshot)){reportDesk('paji-invalid');return;}
+   reportDesk('paji-restored',deskCounts());
+ }else if(type==='paji-clock')advanceOutside();
+ else if(type==='paji-resume'&&away){
+   advanceOutside();if(round==='won'||round==='lost')return;
+   away=false;previous=performance.now();audio.step=Math.floor(tickTime/(BEAT/2))-1;
+   resize();updatePanel();audio.start();
+ }
+});
+$('deskToggle').addEventListener('click',leaveDesk);$('go').addEventListener('click',startRound);
+
 const fxCanvas=$('fx'),brush=fxCanvas.getContext('2d');
 const strokes=[], sparks=[];let fxPainted=false,strokeSerial=0;
 function clearFx(){strokes.length=0;sparks.length=0;if(brush)brush.clearRect(0,0,width,height);fxPainted=false;}
@@ -821,7 +838,7 @@ function drawFx(){
 let knifePoint=V(),knifeDir=0;
 function showHelp(s){help.hidden=!s;help.textContent=s;}
 function resize(){
- width=innerWidth;height=innerHeight;const aspect=width/height;
+ width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);const aspect=width/height;
  layoutBlend=smooth((aspect-.74)/.70);
  bench.position.set(mix(-.36,-.73,layoutBlend),0,.64);
  cart.position.set(mix(-1.10,-1.61,layoutBlend),0,mix(-2.12,-1.69,layoutBlend));
@@ -831,12 +848,12 @@ function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));renderer.setSize(width,height,false);
  const dpr=Math.min(devicePixelRatio||1,2);fxCanvas.width=Math.round(width*dpr);fxCanvas.height=Math.round(height*dpr);brush?.setTransform(dpr,0,0,dpr,0,0);
  baseWidth=Math.max(mix(4.42,7.65,layoutBlend),aspect*3.92);
- cancelStroke();releaseWalk();clearFx();positionView();poseIncoming();redrawUntil=performance.now()+850;
+ cancelStroke();clearFx();positionView();poseIncoming();redrawUntil=performance.now()+850;
 }
 function positionView(){
- const aspect=width/height,span=mix(baseWidth,Math.max(baseWidth*1.36,aspect*5.25),walkMix);
+ const aspect=width/height,span=baseWidth;
  camera.left=-span/2;camera.right=span/2;camera.top=span/aspect/2;camera.bottom=-camera.top;camera.updateProjectionMatrix();
- lookPoint.set(mix(mix(.04,-.03,layoutBlend),walkerPos.x,walkMix),mix(.96,.68,walkMix),mix(-.09,walkerPos.z,walkMix));
+ lookPoint.set(mix(.04,-.03,layoutBlend),.96,-.09);
  camera.position.copy(lookPoint).add(V(1.65+layoutBlend*1.3,6.75,6.7));camera.lookAt(lookPoint);camera.updateMatrixWorld(true);
 }
 
@@ -902,41 +919,41 @@ function cutMotion(p){
 function pointerFine(){return matchMedia('(pointer:fine)').matches;}
 canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&e.button!==0)return;
- if(away){enterWalkDrag(e);return;}
+ if(away)return;
  if(active||!current||phase!=='cut')return;
  if(round!=='live')return;strokeSerial++;
  audio.start();const p={x:e.clientX,y:e.clientY};active={id:e.pointerId,last:p,seam:null,scrape:-1};canvas.setPointerCapture(e.pointerId);placeKnife(p);e.preventDefault();
 });
-canvas.addEventListener('pointermove',e=>{if(walkPointer===e.pointerId){walkDrag(e);return;}if(!active||e.pointerId!==active.id)return;
+canvas.addEventListener('pointermove',e=>{if(!active||e.pointerId!==active.id)return;
  const list=e.getCoalescedEvents?e.getCoalescedEvents():[];
  for(const v of list){if(!active)break;cutMotion({x:v.clientX,y:v.clientY});}
  if(active)cutMotion({x:e.clientX,y:e.clientY});
 });
-canvas.addEventListener('pointerup',e=>{if(walkPointer===e.pointerId){releaseWalk();return;}if(active&&e.pointerId===active.id){cutMotion({x:e.clientX,y:e.clientY});cancelStroke();}});
-for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(walkPointer===e.pointerId)releaseWalk();if(active&&active.id===e.pointerId)cancelStroke();});
+canvas.addEventListener('pointerup',e=>{if(active&&e.pointerId===active.id){cutMotion({x:e.clientX,y:e.clientY});cancelStroke();}});
+for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener(name,e=>{if(active&&active.id===e.pointerId)cancelStroke();});
 
-function releaseInput(){cancelStroke();releaseWalk();clearFx();}
+function releaseInput(){cancelStroke();clearFx();}
 window.addEventListener('blur',releaseInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseInput();audio.ctx?.suspend().catch(()=>{});}else{
- previous=performance.now();redrawUntil=previous+800;
- if(round!=='ready'&&audio.enabled){audio.step=Math.floor(tickTime/(BEAT/2))-1;audio.start();}
+ previous=performance.now();outsideStamp=previous;redrawUntil=previous+800;
+ if(!away&&round!=='ready'&&audio.enabled){audio.step=Math.floor(tickTime/(BEAT/2))-1;audio.start();}
 }});
 let contextLost=false;
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();contextLost=true;releaseInput();$('error').hidden=false;audio.ctx?.suspend().catch(()=>{});});
-canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;$('error').hidden=true;previous=performance.now();redrawUntil=previous+950;if(audio.enabled&&round!=='ready')audio.start();});
+canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;$('error').hidden=true;previous=performance.now();redrawUntil=previous+950;if(!away&&audio.enabled&&round!=='ready')audio.start();});
 function restart(){
  releaseInput();for(const c of [...decked,...missed,...outgoing.map(f=>f.c),...(current?[current]:[])]){
    scene.remove(c.root);c.root.traverse(o=>{if(o.isInstancedMesh&&o.dispose)o.dispose();});
  }
  decked.length=missed.length=outgoing.length=0;loaded=missCount=issued=0;tickTime=0;kick=0;lastMeter=-1;
- $('loaded').textContent='00';$('missed').textContent='0';round='ready';nextFeed=deadline=Infinity;away=false;walkMix=0;walker.visible=false;
+ $('loaded').textContent='00';$('missed').textContent='0';round='ready';nextFeed=deadline=Infinity;away=false;
  document.body.classList.remove('result','running');document.body.classList.add('ready');
  issue(true);startRound();
 }
 function finishAction(){
  if(away||round!=='won'&&round!=='lost')return;
- if(onShift){window.parent.postMessage({type:'paji-finished',outcome:round},window.location.origin);return;}
- if(round==='won'){window.location.assign('./#paji-picking');return;}
+ if(onShift){reportDesk('paji-finished',{outcome:round});return;}
+ if(round==='won'){window.location.assign('./index.html#paji-picking');return;}
  restart();
 }
 $('again').addEventListener('click',finishAction);
@@ -944,22 +961,20 @@ let previous=null,lastPaint=-100,redrawUntil=0;
 function frame(now){
  requestAnimationFrame(frame);
  const dt=previous==null?0:Math.max(0,(now-previous)/1000);previous=now;
- if(document.hidden||contextLost)return;
+ if(document.hidden||contextLost||away)return;
  const animDt=Math.min(dt,.075);
  if(round!=='ready')tickTime+=dt;
- walk(animDt);
- const distance=away?Math.hypot(walkerPos.x-bench.position.x,walkerPos.z-bench.position.z):0;
- audio.level(distance);
  if(round==='live'||round==='draining')audio.music(tickTime);
  advanceRound();
- const oldMix=walkMix;walkMix+=((away?1:0)-walkMix)*(1-Math.exp(-animDt*9));positionView();poseIncoming();showKnife(animDt);
+ positionView();poseIncoming();showKnife(animDt);
  kick=Math.max(0,kick-animDt*4.5);rack.rotation.z=Math.sin((1-kick)*11)*kick*.009;
  if(contactPaper)contactPaper.visible=!!current;
- const dirty=active||now<redrawUntil||outgoing.length||kick||Math.abs(walkMix-oldMix)>.0001||walkPointer!=null||keys.size>0||Math.abs(tickTime-arrivedAt)<.6;
+ const dirty=active||now<redrawUntil||outgoing.length||kick||Math.abs(tickTime-arrivedAt)<.6;
  if(dirty&&(!renderer.software||now-lastPaint>33)){renderer.render(scene,camera);lastPaint=now;}
  drawFx();
 }
 resize();issue(true);knife.position.copy(parkedKnife());updatePanel();window.addEventListener('resize',resize);requestAnimationFrame(frame);
+reportDesk('paji-ready');
 
 })();
 </script>
