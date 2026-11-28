@@ -12,12 +12,109 @@ footer{position:fixed;bottom:max(22px,env(safe-area-inset-bottom));left:50%;tran
 .tools{gap:9px}.metrics{display:flex;align-items:center;gap:11px;background:#18211cd9;border:1px solid #b8b7a44d;border-radius:4px;padding:6px 10px}.count{display:flex;align-items:baseline;gap:3px}.count b{margin:0;font-size:clamp(17px,2.3vw,27px)}.count em{font-size:11px}.miss b{color:#ffac77}.miss{border-left:1px solid #bbb6a156;padding-left:9px}#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}#deskToggle,#go{color:#f9eed5;background:#23332bec;border:1px solid #c6c8a981;border-radius:4px;padding:9px 13px;min-height:40px;font:700 14px system-ui;pointer-events:auto}#deskToggle{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}#go{background:#f1d59e;color:#282e23}#meter{height:7px;width:min(205px,44vw);background:#18221ee6;display:flex;gap:3px;padding:1px;box-shadow:0 0 0 1px #ece0bf6b}#meter i{flex:1;background:#c6daa1}#meter.urgent i{background:#ff986b}#meter i.spent{background:#46504a}#walkPad{position:fixed;bottom:max(23px,env(safe-area-inset-bottom));left:22px;border:1px solid #f5efd77a;border-radius:50%;background:#18261c77;width:81px;height:81px;pointer-events:none}#thumb{position:absolute;left:25px;top:25px;width:29px;height:29px;border:1px solid #f9efcd8c;border-radius:50%;background:#d6dcca55}body.away #deskToggle{left:auto;right:max(12px,env(safe-area-inset-right))}body.away #hudMeters{visibility:hidden}body.away #meter{display:none}#again{margin-bottom:4px}#help:empty{display:none}footer{bottom:max(18px,env(safe-area-inset-bottom));gap:9px}body.away footer{bottom:112px}body.ready footer,body.result footer{bottom:65px}body.running:not(.away) footer{bottom:62px}#deskToggle:disabled{opacity:.65}#beatLabel{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff5dc;font-size:11px;font-weight:760;text-shadow:0 1px 5px #171b17;background:#1e2821ae;border-radius:4px;padding:6px 11px}
 @media(max-width:560px){header{left:12px;right:12px;top:max(10px,env(safe-area-inset-top))}.metrics{gap:5px;padding:5px 6px}.count{font-size:11px}.miss{padding-left:6px}#sound{width:37px;height:37px}.tools{gap:6px}}
 @media(max-height:460px){body.ready footer,body.result footer,body.running:not(.away) footer{bottom:8px}footer{gap:3px}#help{font-size:11px}#beatLabel{padding:3px 7px;gap:2px}}
+#splash{position:fixed;inset:0;z-index:4;display:grid;align-content:center;justify-items:center;padding:15px 17px;gap:clamp(14px,2.7vh,27px);background:radial-gradient(ellipse at 50% 47%,rgba(22,29,20,.80) 0%,rgba(16,26,20,.79) 34%,rgba(11,21,16,.62) 69%,rgba(9,17,13,.75));isolation:isolate;text-align:center}
+#splash::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.28;background:repeating-linear-gradient(0deg,transparent 0 3px,#0a0c0a45 3px 4px);pointer-events:none}
+#splash h2{width:min(750px,88vw,134vh);line-height:0;margin:0;filter:drop-shadow(0 7px 6px #070e0abb)}
+#splash h2 svg{width:100%;height:auto;display:block;overflow:visible}
+#splash p{color:#f2e4c5;font-size:clamp(14px,1.8vw,17px);font-weight:620;text-wrap:balance;margin:0;text-shadow:0 2px 4px #121b14;letter-spacing:-.025em}
+#splash #go{min-width:154px;min-height:48px;padding:10px 32px;background:#eec68c;color:#252a1d;border:1px solid #f7deaf;border-bottom:4px solid #996d41;border-radius:3px;font-weight:850;font-size:17px;box-shadow:0 3px 12px #13190fbf}
+#splash #go:active{transform:translateY(2px);border-bottom-width:2px}
+body.ready header{z-index:5;justify-content:flex-end}body.ready header h1,body.ready #hudMeters,body.ready #deskToggle,body.ready footer{display:none}#error{z-index:7}
+@media(max-height:450px){#splash{gap:10px}#splash h2{width:min(70vw,116vh)}#splash #go{min-height:42px;padding:7px 28px}}
 </style>
 </head>
 <body class="ready">
 <canvas id="world" aria-label="박스 테이프를 손가락이나 마우스로 그어 자르는 3D 작업대"></canvas><div id="shade"></div><canvas id="fx" aria-hidden="true"></canvas>
-<header><h1>파지닌자</h1><div class="tools"><div class="metrics" id="hudMeters"><span class="count">적재 <b id="loaded">00</b><em>/12</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span></div><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
-<div id="walkPad" hidden><i id="thumb"></i></div><button type="button" id="deskToggle">자리 뜨기</button><footer><div id="beatLabel" hidden>다음 박스<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><button id="go" type="button">작업 시작</button><p id="help" role="status">양 끝과 가운데, 테이프를 따라 그으세요.</p><button id="again" type="button" hidden>한 롤 더 채우기</button></footer>
+<header><h1>파지닌자</h1><div class="tools"><div class="metrics" id="hudMeters"><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span></div><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
+<div id="walkPad" hidden><i id="thumb"></i></div><button type="button" id="deskToggle">자리 뜨기</button><footer><div id="beatLabel" hidden>다음 박스<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><p id="help" role="status">양 끝과 가운데, 테이프를 따라 그으세요.</p><button id="again" type="button" hidden>한 롤 더 채우기</button></footer>
+<section id="splash" aria-label="파지 닌자 시작 화면"><h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 702 200" role="img" aria-label="파지 닌자" preserveAspectRatio="xMidYMid meet">
+  <title>파지 닌자</title>
+  <defs>
+    <linearGradient id="pn-paper" x1="0" y1="0" x2=".32" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffdc9d"/><stop offset=".46" stop-color="#eeb673"/><stop offset="1" stop-color="#c98a50"/>
+    </linearGradient>
+    <linearGradient id="pn-ink" x1="0" y1="0" x2=".33" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff9d5"/><stop offset=".44" stop-color="#f1f2c5"/><stop offset="1" stop-color="#a8c58d"/>
+    </linearGradient>
+    <pattern id="pn-fiber" width="23" height="19" patternUnits="userSpaceOnUse">
+      <path d="m1 4 4-.6m8 8 3-.5m-7 5 2-.4m7-14 2-.4" fill="none" stroke="#785431" stroke-width="1.25" opacity=".44"/>
+      <path d="m4 12 3-.4m9-4 4-.6" fill="none" stroke="#ffefd0" stroke-width="1.1" opacity=".46"/>
+    </pattern>
+    <pattern id="pn-flute" width="9" height="7" patternUnits="userSpaceOnUse">
+      <path d="m-1 7 4-6 3 5 4-6" fill="none" stroke="#5b341d" stroke-width="1.4"/>
+    </pattern>
+    <g id="pn-pa" fill-rule="evenodd">
+      <path d="m7 40 84-4 1 21-10 2-1 55 12-1-1 21-87 8 1-22 11-1 1-57-12 1zm31 21-1 56 23-2 1-56z"/>
+      <path d="m106 18 25-3-1 57 24-3 1 24-25 3-1 56-25 5 2-66z"/>
+    </g>
+    <g id="pn-ji">
+      <path d="m6 40 89-5 1 21-31 3-9 18 16 21 29 23-14 17-26-20-17-21-11 17-26 27-16-15 25-28 20-36-36 2z"/>
+      <path d="m111 19 26-4-2 143-25 5 2-75z"/>
+    </g>
+    <clipPath id="pn-pa-clip" clip-rule="evenodd"><path d="m7 40 84-4 1 21-10 2-1 55 12-1-1 21-87 8 1-22 11-1 1-57-12 1zm31 21-1 56 23-2 1-56z"/>
+      <path d="m106 18 25-3-1 57 24-3 1 24-25 3-1 56-25 5 2-66z"/></clipPath>
+    <clipPath id="pn-ji-clip" clip-rule="evenodd"><path d="m6 40 89-5 1 21-31 3-9 18 16 21 29 23-14 17-26-20-17-21-11 17-26 27-16-15 25-28 20-36-36 2z"/>
+      <path d="m111 19 26-4-2 143-25 5 2-75z"/></clipPath>
+    <g id="pn-nin">
+      <path d="m17 26 18-8 9 1-5 9-6 44 30-3 22-5-5 9-1 9-47 8-20-1-6-8 5-12 5-34z"/>
+      <path d="m99 15 17-10 13-2-6 12-8 67-6 12-12 7-5-2 5-34 3-37z"/>
+      <path d="m21 104 15-10 14-5-8 15-5 37 34-1 44-6 25-7-8 8 8-3-11 10-5 8-62 11-35 1-12-5-2-10 5-16z"/>
+    </g>
+    <g id="pn-ja">
+      <path d="m1 43 15-14 37-1 38-3 14-5-8 10-1 10-13 5-21 1-9 19 15 17 22 18 14 7-6 5 7 1-9 4-4 10-12-3-24-22-17-19-19 24-28 23-13 6 5-9-8 4 16-18 22-27 19-36-26 2-22 5z"/>
+      <path d="m118 14 16-9 16-5-5 14-8 53 22-4 16-7-7 12 1 6-10 8-24 6-8 54-5 13-7 5-1 8-6-3-5 4 3-21 4-41 4-27 4-48z"/>
+    </g>
+    <clipPath id="pn-nin-clip" clip-rule="evenodd"><path d="m17 26 18-8 9 1-5 9-6 44 30-3 22-5-5 9-1 9-47 8-20-1-6-8 5-12 5-34z"/>
+      <path d="m99 15 17-10 13-2-6 12-8 67-6 12-12 7-5-2 5-34 3-37z"/>
+      <path d="m21 104 15-10 14-5-8 15-5 37 34-1 44-6 25-7-8 8 8-3-11 10-5 8-62 11-35 1-12-5-2-10 5-16z"/></clipPath>
+    <clipPath id="pn-ja-clip" clip-rule="evenodd"><path d="m1 43 15-14 37-1 38-3 14-5-8 10-1 10-13 5-21 1-9 19 15 17 22 18 14 7-6 5 7 1-9 4-4 10-12-3-24-22-17-19-19 24-28 23-13 6 5-9-8 4 16-18 22-27 19-36-26 2-22 5z"/>
+      <path d="m118 14 16-9 16-5-5 14-8 53 22-4 16-7-7 12 1 6-10 8-24 6-8 54-5 13-7 5-1 8-6-3-5 4 3-21 4-41 4-27 4-48z"/></clipPath>
+  </defs>
+  <g transform="translate(14 15) rotate(-4 80 92)" stroke-linejoin="round">
+    <use href="#pn-pa" transform="translate(2 8)" fill="#5a3a29" stroke="#221f1b" stroke-width="7"/>
+    <use href="#pn-pa" transform="translate(2 8)" fill="url(#pn-flute)" stroke="#774b2c" stroke-width="1.8"/>
+    <use href="#pn-pa" fill="url(#pn-paper)" stroke="#4e3625" stroke-width="2.2"/>
+    <g clip-path="url(#pn-pa-clip)">
+      <path d="m-4 31 115-5 1 15L-2 49z" fill="#ffe6b0"/>
+      <path d="m92 30 70 25-7 15-68-25z" fill="#f3cc90"/><path d="m92 30 70 25m-74-11 68 25" fill="none" stroke="#9b7045" stroke-width="1.5"/>
+      <path d="m14 123 71-5-7 3-66 6zm92 26 20-2 3 8-25 3z" fill="#a46c40"/>
+      <path d="m23 60-1 55m43-58-1 53m47-74-1 28" fill="none" stroke="#fff0c6" stroke-width="1.8" opacity=".78"/>
+      <use href="#pn-pa" fill="url(#pn-fiber)"/>
+      <path d="m112 126 3-.4m2-.2 6-.8m-11 4.8 8-1.1" fill="none" stroke="#895733" stroke-width="1.8"/>
+    </g>
+  </g>
+  <g transform="translate(170 19) rotate(1 70 77)" stroke-linejoin="round">
+    <use href="#pn-ji" transform="translate(2 7)" fill="#64412b" stroke="#221f1b" stroke-width="7"/>
+    <use href="#pn-ji" transform="translate(2 7)" fill="url(#pn-flute)" stroke="#774b2c" stroke-width="1.8"/>
+    <use href="#pn-ji" fill="url(#pn-paper)" stroke="#4e3625" stroke-width="2.2"/>
+    <g clip-path="url(#pn-ji-clip)">
+      <path d="m-5 38 110-8-14 13-94 5z" fill="#ffe1a8"/>
+      <path d="m3 107 45 19-7 13-44-20z" fill="#edc185"/><path d="m1 109 44 18m-46-6 42 17" fill="none" stroke="#9b7045" stroke-width="1.5"/>
+      <path d="m110 18 9 22 18-26zm7 23-4 76-2 36-3-70z" fill="#ffe5b0"/>
+      <path d="m119 41 15-24M54 62l-9 16" fill="none" stroke="#986741" stroke-width="1.5"/>
+      <use href="#pn-ji" fill="url(#pn-fiber)"/>
+      <g fill="#68462e" transform="translate(116 114) skewY(-5)"><path d="M0 0h1.7v13H0zm3.1 0h.8v13h-.8zm2.1 0h2.4v13H5.2zm3.7 0h1.2v13H8.9zm2.5 0h1v13h-1z"/></g>
+    </g>
+  </g>
+  <g transform="translate(353 18) rotate(-4 70 90)" stroke-linejoin="round">
+    <use href="#pn-nin" transform="translate(3 6)" fill="#435744" stroke="#14271f" stroke-width="6"/>
+    <use href="#pn-nin" fill="url(#pn-ink)" stroke="#24382a" stroke-width="2.1"/>
+    <g clip-path="url(#pn-nin-clip)">
+      <path d="m8 54 28-5 1 3-28 6zm87-13 29-6-4 5-25 4zm-79 83 27-5-3 4-26 5z" fill="#869f75"/>
+      <path d="m15 50 19-3m66-8 19-4m-98 87 17-4" fill="none" stroke="#fffbd0" stroke-width="1.8"/>
+      <path d="m27 154 74-12-16 5-46 9zm-6-77 7-34-4 32z" fill="#749374"/>
+    </g>
+  </g>
+  <g transform="translate(511 13) rotate(-5 80 85)" stroke-linejoin="round">
+    <use href="#pn-ja" transform="translate(3 6)" fill="#435744" stroke="#14271f" stroke-width="6"/>
+    <use href="#pn-ja" fill="url(#pn-ink)" stroke="#24382a" stroke-width="2.1"/>
+    <g clip-path="url(#pn-ja-clip)">
+      <path d="m20 85 28 5-3 3-29-4zm51 2-7 13-3-1 5-15zm43-51 29-7-3 5-27 5zm-10 88 30-7-2 4-29 7z" fill="#889f77"/>
+      <path d="m118 34 22-5m-30 93 18-4m-107-35 21 4" fill="none" stroke="#fffbd0" stroke-width="1.7"/>
+      <path d="m109 153 13-74-3 32-6 33zm-92-113 34-5 24-1-48 7z" fill="#809e78"/>
+    </g>
+  </g>
+</svg></h2><p>테이프 양 끝과 가운데를 그어 30장을 채우세요.</p><button id="go" type="button">시작하기</button></section>
 <div id="error" hidden><p>3D 화면을 열 수 없습니다.</p><button type="button" onclick="location.reload()">다시 열기</button></div>
 <!--
 The MIT License
@@ -260,7 +357,8 @@ if(renderer.software){
  function contact(parent,x,y,z,w,h,layer){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),shadeMat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.userData.paintLayer=layer;parent.add(m);return m;}
  contact(bench,0,.003,0,3.5,2.6,-3);contact(cart,0,.003,0,4.1,2.4,-3);contactPaper=contact(bench,0,tableY+.008,.04,2.42,1.65,0);
 }
-const TARGET=12;
+const TARGET=30;
+const onShift=window.parent!==window && new URLSearchParams(window.location.search).get("shift")==="picking";
 const models=[
  [1.78,1.12,.78,.025],[1.63,1.09,.88,-.085],[1.92,1.16,.62,.065],
  [1.64,1.25,.73,.095],[1.84,.93,.86,-.065],[1.71,1.18,.70,.02]
@@ -316,6 +414,19 @@ function makeKnife(){
  projection.add(ridge);
 }
 makeKnife();
+// One note number and duration per onset, grouped in eight-bar phrases.
+const tune=[
+ [[0,71,2],[3,74,1],[4,76,2],[7,74,1]],
+ [[0,69,3],[4,67,2],[6,69,1]],
+ [[0,71,2],[3,74,1],[4,78,3]],
+ [[0,76,2],[2,74,2],[5,71,2]],
+ [[0,71,2],[3,74,1],[4,76,2],[6,79,2]],
+ [[0,78,3],[4,74,1],[6,71,2]],
+ [[0,69,2],[3,71,1],[4,74,2]],
+ [[0,71,3],[4,67,3]]
+];
+const harmony=[[55,62],[52,59],[59,66],[52,59],[55,62],[50,57],[57,64],[55,62]];
+const hz=midi=>440*Math.pow(2,(midi-69)/12);
 const audio={
  ctx:null,bus:null,enabled:true,step:-1,buffers:[],
  start(){
@@ -350,7 +461,7 @@ const audio={
    }
    for(let i=0;i<out.length;i++)out[i]*=.85/peak;return b;
  },
- level(d){if(!this.bus)return;this.bus.gain.setTargetAtTime(.72/(1+d*.48),this.ctx.currentTime,.09);},
+ level(d){if(!this.bus||Math.abs((this.lastDistance??-1)-d)<.02)return;this.lastDistance=d;this.bus.gain.setTargetAtTime(.72/(1+d*.48),this.ctx.currentTime,.09);},
  ready(){return this.enabled&&this.ctx&&this.ctx.state==='running'&&!document.hidden;},
  tone(freq,end,dur,vol,when,type='sine'){
    if(!this.ready())return;const a=this.ctx,t=when??a.currentTime,o=a.createOscillator(),g=a.createGain();
@@ -371,17 +482,37 @@ const audio={
    const p=a.createStereoPanner?.();src.connect(g);if(p){p.pan.value=.45;g.connect(p).connect(this.bus);}else g.connect(this.bus);
    src.start();src.onended=()=>{src.disconnect();g.disconnect();if(p)p.disconnect();};
  },
+ chip(midi,length,t,volume){
+   const a=this.ctx,o=a.createOscillator(),g=a.createGain(),end=t+length;
+   // A narrow pulse with soft upper harmonics, like a quiet handheld sound chip.
+   if(!this.wave){
+     const re=new Float32Array(11),im=new Float32Array(11);
+     for(let k=1;k<im.length;k++)im[k]=2*Math.sin(Math.PI*k*.30)/(Math.PI*k)*Math.exp(-.15*k);
+     this.wave=a.createPeriodicWave(re,im);
+   }
+   o.setPeriodicWave(this.wave);o.frequency.setValueAtTime(hz(midi),t);
+   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.012);
+   g.gain.exponentialRampToValueAtTime(volume*.58,t+Math.min(.09,length*.4));
+   g.gain.setValueAtTime(volume*.54,end-.048);g.gain.exponentialRampToValueAtTime(.0001,end);
+   o.connect(g).connect(this.bus);o.start(t);o.stop(end+.008);o.onended=()=>{o.disconnect();g.disconnect();};
+ },
  music(clock){
    if(!this.ready())return;
    const eighth=BEAT/2,a=this.ctx;
    this.step=Math.max(this.step,Math.floor((clock-.07)/eighth)-1);
    while((this.step+1)*eighth<=clock+.12){
-     const s=++this.step,t=a.currentTime+Math.max(.005,s*eighth-clock),slot=s%16;
-     if(slot===0||slot===8||slot===11)this.tone(104,45,.14,.135,t);
-     if(slot===4||slot===12){this.paper(.075,1390,.13,t);this.tone(199,151,.045,.048,t);}
-     if(s%2===0||slot===7||slot===15)this.paper(.045,5500,slot%2?.032:.052,t);
-     if(slot===0||slot===6||slot===10){const bass=[110,98,87.31,98][Math.floor(s/16)%4];this.tone(bass,bass*.997,.31,.085,t,'triangle');}
-     if(slot===3||slot===14){const note=[329.63,293.66,261.63,293.66][Math.floor(s/16)%4];this.tone(note,note,.22,.027,t);}
+     const s=++this.step,t=a.currentTime+Math.max(.005,s*eighth-clock),slot=s%8,bar=Math.floor(s/8)%tune.length;
+     const lead=tune[bar].find(note=>note[0]===slot);
+     if(lead)this.chip(lead[1],lead[2]*eighth*.90,t,.084);
+     if(slot===0||slot===4){
+       const bass=hz(harmony[bar][slot===0?0:1]-12);this.tone(bass,bass,.40,slot===0?.087:.055,t,'triangle');
+     }
+     if(slot===2||slot===6){
+       const bell=hz(harmony[bar][slot===2?1:0]+12);this.tone(bell,bell,.26,.033,t,'sine');
+     }
+     if(slot===0)this.tone(105,47,.12,.076,t);
+     if(slot===4)this.paper(.065,1550,.074,t);
+     if(slot===2||slot===6||bar%2===1&&slot===7)this.paper(.036,4700,.030,t);
    }
  }
 };
@@ -438,7 +569,7 @@ function benchHome(){return V(bench.position.x,tableY+.014,bench.position.z-.025
 function parkedKnife(){return benchHome().add(V(.67,.012,.71));}
 function cartHome(n,c){
  const packet=n%3-1;
- return V(cart.position.x+packet*.033,deckY+.061+n*.058,
+ return V(cart.position.x+packet*.033,deckY+.044+n*.047,
           cart.position.z+(c.h+c.d*.45)*.5+(n%2?.032:-.026));
 }
 const BEAT=60/104, LIMIT=5;
@@ -489,9 +620,12 @@ function startRound(){
  audio.start();round='live';tickTime=0;audio.step=-1;$('go').hidden=true;document.body.classList.replace('ready','running');
  setWindow();updatePanel();
 }
+function completedCuts(){return loaded+outgoing.reduce((n,f)=>n+Number(f.good),0);}
+function arrivalTime(){return mix(.55,.32,Math.min(1,completedCuts()/29));}
 function setWindow(){
- windowSize=issued===1?12:loaded<4?8:loaded<8?7:6;
- deadline=(Math.ceil((tickTime-.00001)/BEAT)+windowSize)*BEAT;warningPlayed=false;
+ const progress=clamp((completedCuts()-2)/27);
+ windowSize=issued===1?12:8-4*progress;
+ deadline=tickTime+windowSize*BEAT;warningPlayed=false;
  lastMeter=-1;
 }
 function issue(first=false){
@@ -502,7 +636,7 @@ function issue(first=false){
 }
 function poseIncoming(){
  if(!current){feederHand.visible=false;return;}
- const c=current,home=benchHome(),t=clamp((tickTime-arrivedAt)/.55),e=smooth(t);
+ const c=current,home=benchHome(),t=clamp((tickTime-arrivedAt)/arrivalTime()),e=smooth(t);
  c.root.position.copy(home);
  c.root.position.x-=1.7*(1-e);c.root.position.y+=Math.sin(t*Math.PI)*.23;
  c.root.rotation.set((1-e)*-.14,c.yaw+(1-e)*-.18,Math.sin(t*Math.PI)*-.11,'YXZ');c.root.updateMatrixWorld(true);
@@ -522,7 +656,10 @@ function sendCarton(good){
  else{audio.knock(132,76,.10,.16);audio.paper(.12,850,.21);
    if(c.seams[2].cut){c.panels[0].hinge.rotation.x=-.14;c.panels[2].hinge.rotation.x=-.11;}}
  if((good&&index+1===TARGET)||(!good&&index+1===LIMIT)){round='draining';nextFeed=Infinity;}
- else nextFeed=good?Math.max(tickTime+.15,Math.ceil((tickTime+.12)/BEAT)*BEAT):tickTime+.10;
+ else if(good){
+   const grid=completedCuts()<10?BEAT:completedCuts()<22?BEAT/2:BEAT/4;
+   nextFeed=Math.ceil((tickTime+mix(.15,.09,completedCuts()/TARGET))/grid)*grid;
+ }else nextFeed=tickTime+.10;
  deadline=Infinity;redrawUntil=performance.now()+1500;updatePanel();
 }
 function animateFlight(f){
@@ -552,12 +689,13 @@ function animateFlight(f){
 }
 function updatePanel(){
  const end=round==='won'||round==='lost',near=nearDesk();document.body.classList.toggle('away',away);document.body.classList.toggle('result',end&&!away);
- $('again').hidden=!end||away;$('again').textContent=round==='won'?'한 롤 더 채우기':'다시 작업하기';
+ $('again').hidden=!end||away;$('again').textContent=round==='won'?'피킹으로 복귀':onShift?'작업 종료':'다시 작업하기';
+ $('splash').hidden=round!=='ready';
  $('go').hidden=round!=='ready'||away;$('beatLabel').hidden=away||end||round==='ready';
  $('walkPad').hidden=!away;$('deskToggle').disabled=away&&!near;
  $('deskToggle').textContent=away?(near?'작업대로':'작업대로 가까이 가기'):'자리 뜨기';
  if(away)showHelp(near?'드래그하거나 방향키로 이동':'');
- else if(end)showHelp(round==='lost'?'파지 작업 탈락 · 통박스 5개':'롤테이너 한 대를 채웠습니다.');
+ else if(end)showHelp(round==='lost'?'파지 작업 탈락 · 통박스 5개':'파지 30장 적재 완료');
  else if(round==='ready')showHelp('양 끝과 가운데를 그으세요. 통박스 5개가 밀리면 탈락.');
  else showHelp('');
  lastClose=near;
@@ -572,7 +710,9 @@ function paintMeter(){
 }
 function finish(){
  round=loaded===TARGET?'won':'lost';phase='done';updatePanel();
- if(round==='won')audio.tone(330,440,.28,.11);
+ if(round==='won'&&audio.ready()){
+   const t=audio.ctx.currentTime;[67,71,74,79].forEach((n,i)=>audio.chip(n,i===3?.40:.14,t+i*.12,.09));
+ }
 }
 function advanceRound(){
  if(round!=='live'&&round!=='draining')return;
@@ -586,7 +726,7 @@ function advanceRound(){
 function nearDesk(){return Math.hypot(walkerPos.x-bench.position.x,walkerPos.z-(bench.position.z+1.45))<1.75;}
 function changeStation(){
  if(away&&!nearDesk())return;
- if(round==='ready')startRound();audio.start();cancelStroke();releaseWalk();clearFx();
+ if(round==='ready')return;audio.start();cancelStroke();releaseWalk();clearFx();
  away=!away;
  if(away){walkerPos.set(bench.position.x,0,bench.position.z+1.55);walker.rotation.y=0;person.rotation.y=0;}
  walker.visible=away;walker.position.copy(walkerPos);
@@ -764,7 +904,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'&&e.button!==0)return;
  if(away){enterWalkDrag(e);return;}
  if(active||!current||phase!=='cut')return;
- if(round==='ready')startRound();strokeSerial++;
+ if(round!=='live')return;strokeSerial++;
  audio.start();const p={x:e.clientX,y:e.clientY};active={id:e.pointerId,last:p,seam:null,scrape:-1};canvas.setPointerCapture(e.pointerId);placeKnife(p);e.preventDefault();
 });
 canvas.addEventListener('pointermove',e=>{if(walkPointer===e.pointerId){walkDrag(e);return;}if(!active||e.pointerId!==active.id)return;
@@ -793,7 +933,13 @@ function restart(){
  document.body.classList.remove('result','running');document.body.classList.add('ready');
  issue(true);startRound();
 }
-$('again').addEventListener('click',restart);
+function finishAction(){
+ if(away||round!=='won'&&round!=='lost')return;
+ if(onShift){window.parent.postMessage({type:'paji-finished',outcome:round},window.location.origin);return;}
+ if(round==='won'){window.location.assign('./#paji-picking');return;}
+ restart();
+}
+$('again').addEventListener('click',finishAction);
 let previous=null,lastPaint=-100,redrawUntil=0;
 function frame(now){
  requestAnimationFrame(frame);
