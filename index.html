@@ -1073,18 +1073,25 @@ function buildFlats() {
   var unit=new THREE.BoxGeometry(1,1,1),cartons=[],wood=[],n=0;
   for (var c=1;c<CROSS_Z.length-1;c++) for (var b=1;b<BLOCK_X.length;b+=3) {
     var x=BLOCK_X[b]-3.5,z=CROSS_Z[c]+((b+c)%2?2.5:-2.5);
-    var h=1.1+(n%3)*.28,tiers=2+n%2;
-    for(var skid=-1;skid<=1;skid++)wood.push([x+skid*.94,.047,z,.22,.094,1.49]);
-    for(var plank=0;plank<6;plank++)wood.push([x-1.15+(plank+.5)*2.3/6,.126,z,.352,.068,1.50]);
+    var h=1.1+(n%3)*.28,tiers=2+n%2,tint=n%2?0x7A2233:0x8FBE3A;
+    // two 1100 x 1100 four-way plastic pallets side by side
+    for(var pal=-1;pal<=1;pal+=2){
+      var px=x+pal*.56;
+      wood.push([px,.1525,z,1.08,.035,1.08,tint]);
+      [-.455,0,.455].forEach(function(rx){
+        wood.push([px+rx,.0125,z,.17,.025,1.08,tint]);
+        [-.455,0,.455].forEach(function(rz){wood.push([px+rx,.08,z+rz,.17,.11,.17,tint]);});
+      });
+    }
     for(var tier=0;tier<tiers;tier++) {
       var cols=n%3===0 && tier%2===0?3:2;
       for(var row=0;row<2;row++)for(var col=0;col<cols;col++){
-        cartons.push([x-1.07+(col+.5)*2.14/cols,.16+(tier+.5)*h/tiers,z-.67+(row+.5)*.67,
-          2.14/cols-.018,h/tiers-.012,.655,((tier+row+col+n)%5)]);
+        cartons.push([x-1.07+(col+.5)*2.14/cols,.17+(tier+.5)*h/tiers,z-.54+(row+.5)*.54,
+          2.14/cols-.018,h/tiers-.012,.53,((tier+row+col+n)%5)]);
       }
     }
     var sleeve=new THREE.Mesh(unit,filmM);
-    sleeve.position.set(x,.16+h/2,z);sleeve.scale.set(2.18,h+.018,1.38);scene.add(sleeve);
+    sleeve.position.set(x,.17+h/2,z);sleeve.scale.set(2.18,h+.018,1.12);scene.add(sleeve);
     addBox(x-1.2,z-.8,x+1.2,z+.8,true);
     world.flats.push({x:x,z:z,flat:true,blk:b,seg:c,idx:900,zone:b,num:31+n,
       prefix:'3F-'+ZONE_LETTER[b]+(c+1)+'-'+(31+n),pickSurface:sleeve});
@@ -1095,11 +1102,12 @@ function buildFlats() {
     var mesh=new THREE.InstancedMesh(unit,material,list.length),pose=new THREE.Object3D(),tone=new THREE.Color();
     list.forEach(function(p,i){
       pose.position.set(p[0],p[1],p[2]);pose.scale.set(p[3],p[4],p[5]);pose.updateMatrix();mesh.setMatrixAt(i,pose.matrix);
-      if(tinted){tone.setRGB(1-.025*p[6],1-.033*p[6],1-.042*p[6]);mesh.setColorAt(i,tone);}
+      if(tinted==='hex')mesh.setColorAt(i,tone.setHex(p[6]));
+      else if(tinted){tone.setRGB(1-.025*p[6],1-.033*p[6],1-.042*p[6]);mesh.setColorAt(i,tone);}
     });
     mesh.frustumCulled=false;scene.add(mesh);
   }
-  emit(wood,boardM,false);emit(cartons,boxM,true);
+  emit(wood,new THREE.MeshLambertMaterial({color:0xffffff}),'hex');emit(cartons,boxM,true);
 }
 
 /* ── 랙 구역 바깥. 정리 안 된 공간. 여기는 야생입니다. ── */
@@ -2097,10 +2105,13 @@ function updateRackGlow(dt, outside) {
 }
 
 /* 출고 레일. 여기 태워야 근무가 끝납니다. */
+var RAIL_Z = -81.6, SLOPE_A = 0.44, SLOPE_START = 3.7;
 function buildRail(cx) {
   var g = new THREE.Group();
   var steel = new THREE.MeshLambertMaterial({ color: 0x8E979F });
   var dark = new THREE.MeshLambertMaterial({ color: 0x2B3036 });
+  var yellow = new THREE.MeshLambertMaterial({ color: 0xF2C014 });
+  var black = new THREE.MeshLambertMaterial({ color: 0x1c1c1c });
   for (var i = -3; i <= 3; i++) {
     var leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.72, 0.09), dark);
     leg.position.set(i * 1.0, 0.36, -0.4); g.add(leg);
@@ -2116,29 +2127,125 @@ function buildRail(cx) {
     rl.rotation.x = Math.PI / 2; rl.position.set(r, 0.79, 0);
     g.add(rl); rollers.push(rl);
   }
+  // The line tips down at the end and drops through a hole in the floor to the floor below.
+  var slope = new THREE.Group(); slope.position.set(SLOPE_START, 0.79, 0); slope.rotation.z = -SLOPE_A; g.add(slope);
+  var slopeLen = 3.6;
+  [-0.46, 0.46].forEach(function (sz) {
+    var side = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.16, 0.09), dark);
+    side.position.set(slopeLen / 2, 0.03, sz); slope.add(side);
+  });
+  for (var sr = 0.13; sr < slopeLen; sr += 0.26) {
+    var srl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.88, 8), steel);
+    srl.rotation.x = Math.PI / 2; srl.position.set(sr, 0, 0); slope.add(srl); rollers.push(srl);
+  }
+  var holeX0 = SLOPE_START + 0.79 / Math.tan(SLOPE_A) - 0.55, holeX1 = SLOPE_START + slopeLen * Math.cos(SLOPE_A) + 0.35, holeW = 1.5;
+  var hole = new THREE.Mesh(new THREE.PlaneGeometry(holeX1 - holeX0, holeW), new THREE.MeshBasicMaterial({ color: 0x020203 }));
+  hole.rotation.x = -Math.PI / 2; hole.position.set((holeX0 + holeX1) / 2, 0.004, 0); g.add(hole);
+  // a dark well under the edges so the opening has depth
+  var well = new THREE.MeshBasicMaterial({ color: 0x0b0d10, side: THREE.DoubleSide });
+  [[holeX0, 0, Math.PI / 2, holeW], [holeX1, 0, Math.PI / 2, holeW]].forEach(function (w) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(w[3], 1.2), well); m.position.set(w[0], -0.6, 0); m.rotation.y = w[2]; g.add(m);
+  });
+  [-1, 1].forEach(function (sz) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(holeX1 - holeX0, 1.2), well); m.position.set((holeX0 + holeX1) / 2, -0.6, sz * holeW / 2); g.add(m);
+  });
+  // yellow and black edge strip and a guard rail on three sides of the opening
+  var edge = function (x, z, w, d) { var m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.02, d), yellow); m.position.set(x, 0.01, z); g.add(m); };
+  edge((holeX0 + holeX1) / 2, holeW / 2 + 0.06, holeX1 - holeX0 + 0.24, 0.12); edge((holeX0 + holeX1) / 2, -holeW / 2 - 0.06, holeX1 - holeX0 + 0.24, 0.12);
+  edge(holeX1 + 0.06, 0, 0.12, holeW + 0.24);
+  var railH = 1.05, gx0 = holeX0 + 0.1, gx1 = holeX1 + 0.18;
+  function post(x, z) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(0.06, railH, 0.06), yellow); m.position.set(x, railH / 2, z); g.add(m);
+    var band = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.08, 0.065), black); band.position.set(x, railH * 0.6, z); g.add(band);
+  }
+  function bar(x0, z0, x1, z1, y, mat) {
+    var len = Math.hypot(x1 - x0, z1 - z0), m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.05), mat || yellow);
+    m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); g.add(m);
+  }
+  [-1, 1].forEach(function (sz) {
+    var z = sz * (holeW / 2 + 0.16);
+    post(gx0, z); post((gx0 + gx1) / 2, z); post(gx1, z);
+    bar(gx0, z, gx1, z, railH); bar(gx0, z, gx1, z, railH * 0.55);
+  });
+  bar(gx1, -holeW / 2 - 0.16, gx1, holeW / 2 + 0.16, railH); bar(gx1, -holeW / 2 - 0.16, gx1, holeW / 2 + 0.16, railH * 0.55);
   var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8),
     new THREE.MeshBasicMaterial({ color: 0x3BE08A }));
-  lamp.position.set(3.9, 1.5, 0); g.add(lamp);
-  var post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.5, 0.08), dark);
-  post.position.set(3.9, 0.75, 0); g.add(post);
-  g.position.set(cx, 0, -80);
+  lamp.position.set(SLOPE_START, 1.5, -0.62); g.add(lamp);
+  var lampPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.5, 0.08), dark);
+  lampPost.position.set(SLOPE_START, 0.75, -0.62); g.add(lampPost);
+  g.position.set(cx, 0, RAIL_Z);
   scene.add(g);
-  return { g: g, rollers: rollers, lamp: lamp, boxes: [] };
+  addBox(cx - 3.75, RAIL_Z - 0.5, cx + SLOPE_START, RAIL_Z + 0.5, true);
+  addBox(cx + holeX0 - 0.2, RAIL_Z - holeW / 2 - 0.25, cx + gx1 + 0.1, RAIL_Z + holeW / 2 + 0.25);
+  return { g: g, rollers: rollers, lamp: lamp, boxes: [], end: cx + SLOPE_START };
 }
 
-/* 카트에 있는 걸 레일에 올립니다. 흘러가면 끝. */
+/* 출고 — 카트를 레일 앞에 대고 바구니를 하나씩 올립니다. 바구니는 롤러를 타고 아래층으로 내려갑니다. */
+var shipAnim = null;
 function shipCart() {
   if (!rail) return;
-  cartParcels.forEach(function(parcel, i) {
-    var b = parcel.mesh;
-    // Use the same parcels the player just placed in the trolley.
-    scene.add(b); b.rotation.set(0,0,0);
-    b.position.set(rail.g.position.x - 3.2 + (cartParcels.length - 1 - i) * .52, .865 + b.scale.y*.5, -80);
-    rail.boxes.push({ m:b, v:1.15, leaving:0 });
+  resetPads();
+  ['btnPick', 'btnRead', 'pickCue', 'pickReticle'].forEach(function (id) { $(id).classList.remove('on'); });
+  // Parcels ride inside their totes.
+  cartParcels.forEach(function (p) {
+    var tote = cart.totes[+p.key.split(':')[0]];
+    if (tote) tote.attach(p.mesh);
   });
-  cartParcels.length=0;
-  Snd.noise(0.5, 420, 0.22);
-  Snd.tone(210, 0.5, 0.14, 'sawtooth');
+  cartParcels.length = 0;
+  $('hint').classList.remove('on');
+  if (dropZone) { dropZone.mesh.visible = false; if (dropZone.beam) dropZone.beam.visible = false; }
+  var tx = rail.g.position.x + 1.0;
+  shipAnim = { t: 0, from: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch },
+    to: camera.aspect < 1 ? { x: tx - 0.2, z: RAIL_Z + 3.0, yaw: -0.92, pitch: -0.2 } : { x: tx - 1.1, z: RAIL_Z + 2.5, yaw: -0.5, pitch: -0.22 },
+    next: 0, lifts: [], done: false, landX: tx };
+}
+function updateShipAnim(dt) {
+  var a = shipAnim; a.t += dt;
+  var k = Math.min(1, a.t / 0.85), e = k * k * (3 - 2 * k);
+  var dy = ((a.to.yaw - a.from.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  player.x = a.from.x + (a.to.x - a.from.x) * e; player.z = a.from.z + (a.to.z - a.from.z) * e;
+  player.yaw = a.from.yaw + dy * e; player.pitch = a.from.pitch + (a.to.pitch - a.from.pitch) * e;
+  camera.position.set(player.x, EYE, player.z);
+  camera.rotation.set(0, 0, 0); camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+  // the cart is pulled up alongside the line, out of the way of the view
+  var cx = a.to.x - 0.35, cz = RAIL_Z + 1.25, ce = Math.min(1, a.t / 0.85);
+  if (!a.cart0) a.cart0 = { x: cart.x, z: cart.z, dir: cart.dir };
+  var cd = ((Math.PI / 2 - a.cart0.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  cart.x = a.cart0.x + (cx - a.cart0.x) * ce; cart.z = a.cart0.z + (cz - a.cart0.z) * ce; cart.dir = a.cart0.dir + cd * ce;
+  cart.g.position.set(cart.x, 0, cart.z); cart.g.rotation.y = cart.dir;
+  // upper totes first, one every half second
+  if (a.next < cart.totes.length && a.t > 0.95 + a.next * 0.42) {
+    var tote = cart.totes[a.next++], from = new THREE.Vector3(), q0 = new THREE.Quaternion();
+    tote.getWorldPosition(from); tote.getWorldQuaternion(q0); scene.attach(tote);
+    a.lifts.push({ m: tote, t: 0, from: from, q0: q0, q1: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)),
+      to: new THREE.Vector3(a.landX, 0.865, RAIL_Z) });
+  }
+  for (var i = a.lifts.length - 1; i >= 0; i--) {
+    var L = a.lifts[i]; L.t = Math.min(1, L.t + dt / 0.38);
+    var s = L.t * L.t * (3 - 2 * L.t);
+    L.m.position.lerpVectors(L.from, L.to, s); L.m.position.y += Math.sin(L.t * Math.PI) * 0.32;
+    L.m.quaternion.copy(L.q0).slerp(L.q1, s);
+    if (L.t >= 1) {
+      a.lifts.splice(i, 1);
+      rail.boxes.push({ m: L.m, v: 2.2, leaving: 0 });
+      Snd.noise(0.14, 520, 0.3); Snd.tone(120, 0.12, 0.12, 'sine');
+    }
+  }
+  rail.lamp.material.color.setHex(Math.sin(a.t * 9) > 0 ? 0x3BE08A : 0x14512f);
+  if (!a.done && a.next >= cart.totes.length && !a.lifts.length && !rail.boxes.length) {
+    a.done = true; announce('출고 확인', false);
+    Snd.tone(1046, 0.06, 0.1, 'sine');
+    setTimeout(function () { shipAnim = null; rail.lamp.material.color.setHex(0x3BE08A); if (state === 'play') cleared(); }, 900);
+  }
+}
+// Put fresh empty totes back on the cart.
+function restoreTotes() {
+  if (!cart.totes) return;
+  cart.totes.forEach(function (t) {
+    if (t.parent) t.parent.remove(t);
+    t.children.slice().forEach(function (c) { if (c.userData.parcel) t.remove(c); });
+    cart.g.add(t); t.position.copy(t.userData.home); t.rotation.set(0, 0, 0);
+  });
 }
 
 function updateRail(dt) {
@@ -2146,12 +2253,15 @@ function updateRail(dt) {
   for (var i = 0; i < rail.rollers.length; i++) rail.rollers[i].rotation.y += dt * 6;
   for (var k = rail.boxes.length - 1; k >= 0; k--) {
     var b = rail.boxes[k];
-    b.m.position.x += b.v * dt;
-    if (b.m.position.x > rail.g.position.x + 3.48) {
+    if (b.m.position.x < rail.end) {
+      b.m.position.x += b.v * dt;
+    } else {
+      // down the slope and through the floor
       b.leaving += dt;
-      b.m.position.y -= b.leaving * 5.2 * dt;
-      b.m.rotation.z -= .7 * dt;
-      if (b.leaving >= .65) {scene.remove(b.m);rail.boxes.splice(k,1);}
+      var along = b.v * 1.7 * dt;
+      b.m.position.x += along * Math.cos(SLOPE_A); b.m.position.y -= along * Math.sin(SLOPE_A);
+      b.m.rotation.z += (-SLOPE_A - b.m.rotation.z) * Math.min(1, dt * 12);
+      if (b.m.position.y < -1.1) { scene.remove(b.m); rail.boxes.splice(k, 1); }
     }
   }
 }
@@ -2264,22 +2374,37 @@ function buildPosters() {
   }
 }
 
+// Banners hang on the netting across the end of each run, at eye level, where nothing stands in front of them.
+function makeEndBanner(text) {
+  var W = 560, H = 236, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  var g = c.getContext('2d'), F = '"Malgun Gothic","맑은 고딕",sans-serif';
+  g.fillStyle = '#f4f4ef'; g.fillRect(0, 0, W, H);
+  g.fillStyle = PURPLE; g.fillRect(8, 8, W - 16, H - 16);
+  g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(8, 8, W - 16, 10);
+  var lines = text.split(/\s{2,}/);
+  if (lines.length === 1 && text.length > 8) {
+    var mid = text.lastIndexOf(' ', Math.ceil(text.length / 2) + 2);
+    if (mid > 0) lines = [text.slice(0, mid), text.slice(mid + 1)];
+  }
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  var size = lines.length > 1 ? 62 : 74;
+  g.font = 'bold ' + size + 'px ' + F;
+  lines.forEach(function (l, i) { g.fillText(l, W / 2, H / 2 + (i - (lines.length - 1) / 2) * (size * 1.18) + 4, W - 60); });
+  [[22, 22], [W - 22, 22], [22, H - 22], [W - 22, H - 22]].forEach(function (p) { g.fillStyle = '#d7dadd'; g.beginPath(); g.arc(p[0], p[1], 6, 0, 7); g.fill(); });
+  return c;
+}
 function buildBanners() {
-  var texs = BANNERS.map(function (t) {
-    return new THREE.CanvasTexture(makeBanner(t));
-  });
-  var n = 0;
+  var texs = BANNERS.map(function (t) { return new THREE.CanvasTexture(makeEndBanner(t)); });
+  var geo = new THREE.PlaneGeometry(2.36, 0.995), n = 0;
   for (var b = 0; b < BLOCK_X.length; b++) {
     for (var sg = 0; sg < SEG_Z.length; sg++) {
-      if ((b + sg) % 2) continue;
-      var z0 = SEG_Z[sg][0], z1 = SEG_Z[sg][1];
-      var cz = z0 + (z1 - z0) * (0.3 + ((b + sg) % 3) * 0.2);
-      [-1, 1].forEach(function (side) {
-        var t = texs[n++ % texs.length];
-        var m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.12),
-          new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide, color: 0x8a8a8a }));
-        m.position.set(BLOCK_X[b] + side * (RACK_HW + 0.06), RACK_H+.49, cz);
-        m.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2;
+      var z0 = SEG_Z[sg][0], z1 = SEG_Z[sg][1], count = Math.floor((z1 - z0) / BAY), end = z0 + count * BAY;
+      [[z0, -1], [end, 1]].forEach(function (e, k) {
+        if ((b + sg + k) % 2) return;
+        var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: texs[n++ % texs.length], side: THREE.DoubleSide }));
+        m.position.set(BLOCK_X[b], 2.35, e[0] + e[1] * 0.13);
+        m.rotation.y = e[1] < 0 ? Math.PI : 0;
         scene.add(m);
       });
     }
@@ -2546,7 +2671,7 @@ function rackStripGeometry() {
   geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);return geo;
 }
 function buildLabelPool() {
-  var pack=rackPackaging(), capacity=rackNearCount*25, white=new THREE.MeshLambertMaterial({color:0xffffff});
+  var pack=rackPackaging(), capacity=rackNearCount*25, white=new THREE.MeshLambertMaterial({color:0xd09a5c,emissive:0x1a0f05});
   function batch(geo,mat,max,colour){
     var m=new THREE.InstancedMesh(geo,mat,max);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if(colour)m.setColorAt(max-1,rackColor.setHex(0xffffff));
@@ -2776,7 +2901,8 @@ function buildCart() {
   var label = new THREE.Mesh(new THREE.PlaneGeometry(.42, .105), new THREE.MeshBasicMaterial({ map: sign, color: 0xd6d6d0 }));
   label.position.set(0, .85, -.597); label.rotation.y = Math.PI; g.add(label);
   var ivory = toteMaterials(true), lavender = toteMaterials(false);
-  CART_TOTES.forEach(function (p, i) { var t = buildTote(i % 2 ? lavender : ivory); t.position.set(p.x, p.y, p.z); g.add(t); });
+  cart.totes = [];
+  CART_TOTES.forEach(function (p, i) { var t = buildTote(i % 2 ? lavender : ivory); t.position.set(p.x, p.y, p.z); t.userData.home = t.position.clone(); g.add(t); cart.totes.push(t); });
   cart.g = g; scene.add(g);
 }
 
@@ -2810,14 +2936,31 @@ function addToCart(n) {
   var count=cartParcels.length,tote=CART_TOTES[count%4],side=Math.floor(count/4)%2?.12:-.12,key=(count%4)+':'+side;
   var width=.2+.012*(type%3),h=.12+.02*(type%4),d=.26+.014*(type%3),base=tote.y+.02;
   cartParcels.forEach(function(p){if(p.key===key)base=Math.max(base,p.top);});
-  var mesh=parcelMesh(type);mesh.scale.set(width,h,d);
+  var mesh=parcelMesh(type);mesh.userData.parcel=true;mesh.scale.set(width,h,d);
   mesh.position.set(tote.x+side,base+h*.5+.26,tote.z);
   var tilt=side>0?.045:-.045;
   mesh.rotation.z=tilt;cart.g.add(mesh);
-  cartParcels.push({mesh:mesh,type:type,key:key,top:base+h,rest:base+h*.5,age:0,tilt:tilt});
+  // It leaves the shelf in front of you and lands in the tote.
+  var from=null;
+  if(cart.g.visible&&!cart.parked){
+    cart.g.updateMatrixWorld(true);
+    var dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+    var w=camera.position.clone().addScaledVector(dir,1.05);w.y=Math.max(.5,Math.min(2.2,w.y-.18));
+    from=cart.g.worldToLocal(w);mesh.position.copy(from);
+  }
+  cartParcels.push({mesh:mesh,type:type,key:key,top:base+h,rest:base+h*.5,age:0,tilt:tilt,
+    from:from,fly:from?0:1,land:new THREE.Vector3(tote.x+side,base+h*.5+.26,tote.z)});
 }
 function settleParcels(dt) {
   cartParcels.forEach(function(p) {
+    if(p.fly<1){
+      p.fly=Math.min(1,p.fly+dt/.42);
+      var f=p.fly,e=f*f*(3-2*f);
+      p.mesh.position.lerpVectors(p.from,p.land,e);p.mesh.position.y+=Math.sin(f*Math.PI)*.22;
+      p.mesh.rotation.set(0,(1-e)*1.4,p.tilt+(1-e)*.6);
+      if(p.fly<1)return;
+      p.mesh.rotation.set(0,0,p.tilt);
+    }
     if(p.age>=.33)return;
     p.age=Math.min(.33,p.age+dt);
     var t=p.age/.33,lift;
@@ -2827,8 +2970,10 @@ function settleParcels(dt) {
   });
 }
 function clearCart() {
-  cartParcels.forEach(function(p){cart.g.remove(p.mesh);});
+  cartParcels.forEach(function(p){if(p.mesh.parent)p.mesh.parent.remove(p.mesh);});
   cartParcels.length=0;
+  shipAnim=null;restoreTotes();
+  if(dropZone){dropZone.mesh.visible=true;if(dropZone.beam)dropZone.beam.visible=true;}
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -5229,6 +5374,7 @@ function tick() {
   if (state === 'maze') { if (!assignment && !leftDesk) elapsed += dt; return; }
   if (state === 'intro') titleScene(dt);
   if (state === 'intercept') {closeOnWorker(dt);updateLamps();renderer.render(scene,camera);return;}
+  if (state === 'play' && shipAnim) { updateShipAnim(dt); updateRail(dt); updateLamps(); renderer.render(scene, camera); return; }
   if (state === 'play') {
     if(!assignment&&!leftDesk)elapsed += dt;
     updatePlayer(dt);
@@ -5292,8 +5438,6 @@ function tick() {
         Math.hypot(dropZone.x - player.x, dropZone.z - player.z) < 3.4) {
       shipping = true;
       shipCart();
-      announce('출고 확인', false);
-      setTimeout(function () { if (state === 'play') cleared(); }, 3100);
     }
 
     Snd.setHum(Math.pow(Math.max(0, 1 - nearest / 26), 2));
@@ -5643,7 +5787,7 @@ function resetRun() {
       new THREE.MeshBasicMaterial({ color: 0x3BE08A, transparent: true, opacity: 0.10,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
     beam.position.set(player.x, 4.5, -80); scene.add(beam);
-    dropZone = { x: player.x, z: -80, mesh: m };
+    dropZone = { x: player.x, z: -80, mesh: m, beam: beam };
     rail = buildRail(player.x);
   }
   if (riding) { riding.lamp.material.opacity = 0; riding = null; }
