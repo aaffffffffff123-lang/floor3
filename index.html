@@ -271,6 +271,7 @@ input[type=range]{width:140px}
 
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
   background:#0a0b0d;z-index:40;font-family:'Nanum Gothic Coding';font-size:13px;color:#6b7178}
+#pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
 </style>
 </head>
 <body>
@@ -2094,13 +2095,13 @@ function conf(d) {
 }
 
 // 실제로 걸어야 하는 거리에서 제한 시간을 뽑습니다. 통로를 꺾어 도는 몫까지 봅니다.
-function routeSec(items, startX, C) {
-  var px = startX, pz = -80, len = 0;
+function routeSec(items, startX, C, startZ, dropX) {
+  var px = startX, pz = startZ == null ? -80 : startZ, len = 0;
   for (var i = 0; i < items.length; i++) {
     len += Math.abs(items[i].x - px) + Math.abs(items[i].z - pz);
     px = items[i].x; pz = items[i].z;
   }
-  len += Math.abs(startX - px) + Math.abs(-80 - pz);
+  len += Math.abs((dropX == null ? startX : dropX) - px) + Math.abs(-80 - pz);
   var eff = WALK * CART_MUL * 0.82;
   return Math.round(len / eff * C.slack + items.length * 7 + 22);
 }
@@ -3320,10 +3321,54 @@ function updateManager(dt) {
   if (frac >= 1 && !m.said) {
     m.said = true;
     // 아무 말도 하지 않습니다
-    setTimeout(function () { endRun('boss'); }, 1200);
+    setTimeout(function () { enterPaji(m); }, 1200);
   }
   return d;
 }
+
+var pajiFrame = null;
+
+function enterPaji(caughtBy) {
+  if (state !== 'play' || manager !== caughtBy || shipping) return;
+  state = 'paji';
+  scene.remove(manager.g); disposeTree(manager.g); manager = null;
+  Snd.hush(); Snd.setHum(0);
+  if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
+  try { if (document.pointerLockElement) document.exitPointerLock(); } catch (_) {}
+  [['stick', stickId], ['look', lookId]].forEach(function (entry) {
+    var pad = $(entry[0]), id = entry[1];
+    if (id !== null && pad.hasPointerCapture(id)) pad.releasePointerCapture(id);
+  });
+  stickId = lookId = null;
+  input.mx = input.mz = look.x = look.y = 0; input.keys = {};
+  ['stickBase', 'lookBase'].forEach(function (id) { $(id).style.opacity = .38; });
+  ['stickKnob', 'lookKnob'].forEach(function (id) { $(id).style.opacity = .46; });
+  ['cell','poster'].forEach(function (id) { $(id).classList.remove('on'); });
+  $('opts').classList.add('hide'); $('pda').classList.remove('up'); document.body.classList.remove('pdaup');
+  pajiFrame = document.createElement('iframe');
+  pajiFrame.id = 'pajiShift'; pajiFrame.title = '파지 닌자';
+  pajiFrame.src = 'paji-ninja.html?shift=picking&v=30';
+  document.body.appendChild(pajiFrame); pajiFrame.focus();
+}
+
+window.addEventListener('message', function (event) {
+  if (state !== 'paji' || !pajiFrame || event.source !== pajiFrame.contentWindow ||
+      event.origin !== window.location.origin || !event.data || event.data.type !== 'paji-finished') return;
+  var outcome = event.data.outcome;
+  if (outcome !== 'won' && outcome !== 'lost') return;
+  pajiFrame.remove(); pajiFrame = null; state = 'play';
+  window.focus(); layoutStick(); clock.getDelta();
+  if (Snd.ctx) Snd.ctx.resume().catch(function () {});
+  if (outcome === 'lost') { endRun('boss'); return; }
+
+  // Keep the same shift, trolley and PDA. Allow time for the remaining trip.
+  var pendingItems = order.done ? [] : order.items.slice(order.cur);
+  var remaining = routeSec(pendingItems, player.x, conf(DAY), player.z, dropZone.x);
+  ORDER_SEC = elapsed + penalty + Math.max(95, Math.min(460, remaining));
+  overCalled = false; overWait = 0; paOut = 0; paAt = 0; paIdx = 0;
+  $('pab').style.opacity = 0; $('vig').className = '';
+  updateHud(999); hint('피킹 복귀 · PDA 확인', 2200);
+});
 
 function updateSpotters(dt) {
   var tgt = (order && !order.done) ? order.items[order.cur] : null;
@@ -3390,6 +3435,7 @@ function updateHud(dist) {
 function tick() {
   requestAnimationFrame(tick);
   var dt = Math.min(clock.getDelta(), 0.05);
+  if (state === 'paji') return;
   if (state === 'play') {
     elapsed += dt;
     updatePlayer(dt);
@@ -3621,7 +3667,7 @@ function init() {
 
   // 중간에 나가면 무단 조퇴. 문자를 받고 나가면 노쇼.
   window.addEventListener('pagehide', function () {
-    if (state === 'play' && elapsed > 30) mark(DAY, 'quit');
+    if ((state === 'play' || state === 'paji') && elapsed > 30) mark(DAY, 'quit');
     else if (state === 'over' && !$('clear').classList.contains('hide')) mark(DAY + 1, 'noshow');
     if (pending) flush('', true);
   });
@@ -3632,6 +3678,14 @@ function init() {
   }
 
   newIdent();
+  if (window.location.hash === '#paji-picking') {
+    history.replaceState(history.state, '', window.location.pathname + window.location.search);
+    showStar(false); start();
+    // A navigation from the standalone game can require a fresh gesture for audio.
+    if (Snd.ctx && Snd.ctx.state === 'suspended') {
+      window.addEventListener('pointerdown', function () { Snd.ctx.resume().catch(function () {}); }, {once:true});
+    }
+  }
   $('loading').style.display = 'none';
   tick();
 }
