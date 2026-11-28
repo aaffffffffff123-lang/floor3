@@ -150,6 +150,35 @@ body.pdaup #pickCue,body.pdaup #pickReticle{display:none}
   font-size:19px;padding:12px 32px;border-radius:6px;cursor:pointer}
 .btn:active{background:#fff;color:#0a0b0d}
 
+
+/* 타이틀 — 뒤로 3층 통로가 보이고, 제목은 랙에 매달린 구역 표지판입니다 */
+#intro{background:radial-gradient(ellipse 85% 70% at 50% 46%,rgba(6,8,11,.05) 0%,rgba(6,8,11,.42) 62%,rgba(4,5,7,.88) 100%);
+  justify-content:flex-start;padding-top:calc(96px + env(safe-area-inset-top))}
+body:has(#intro:not(.hide)) #hud{visibility:hidden}
+#intro::after{content:'';position:absolute;left:0;right:0;bottom:0;height:34%;pointer-events:none;
+  background:linear-gradient(to bottom,rgba(4,5,7,0),rgba(4,5,7,.7))}
+#titleSign{position:relative;z-index:1;margin-top:clamp(0px,4vh,40px);animation:signSway 7s ease-in-out infinite;transform-origin:50% -60px}
+#titleSign .wire{position:absolute;top:-90px;width:2px;height:90px;background:linear-gradient(#0000,#9aa3a8)}
+#titleSign .wire.l{left:22%}#titleSign .wire.r{right:22%}
+#titleSign .plate{background:#1B4F9C;border:3px solid #f4f6f8;outline:5px solid #1B4F9C;border-radius:10px;
+  padding:18px 26px 20px;box-shadow:0 16px 40px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.08);
+  display:flex;flex-direction:column;align-items:center;min-width:min(62vw,300px)}
+#titleSign .zone{background:#fff;color:#1B4F9C;font:900 clamp(44px,12vw,74px)/1 'Gothic A1',sans-serif;
+  padding:6px 26px 8px;border:4px solid #4A86D8;border-radius:4px;letter-spacing:-.02em}
+#titleSign .rule{width:100%;height:3px;background:#f4f6f8;margin:16px 0 14px;opacity:.95}
+#titleSign h1.name{margin:0;background:#fff;color:#111418;border-radius:3px;padding:7px 18px 9px;
+  font:800 clamp(22px,6.4vw,32px)/1.1 'Gothic A1',sans-serif;letter-spacing:-.02em}
+@keyframes signSway{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}
+#intro .btn#startBtn{position:absolute;z-index:1;left:50%;bottom:calc(11vh + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;background:#f4f4ef;color:#15181b;border:0;
+  border-bottom:5px solid #9ea3a6;border-radius:8px;font:800 21px 'Gothic A1',sans-serif;padding:15px 46px 13px;
+  box-shadow:0 10px 26px rgba(0,0,0,.55)}
+#intro .btn#startBtn:active{transform:translate(-50%,3px);border-bottom-width:2px}
+#titleClock{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:baseline;gap:9px;color:#d8dde2;font-family:'Nanum Gothic Coding',monospace;
+  background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:6px 12px}
+#titleClock b{font-size:19px;letter-spacing:.06em;color:#ff5a47;text-shadow:0 0 8px rgba(255,90,71,.5)}
+#titleClock span{font-size:12px;letter-spacing:.12em;color:#9aa3ab}
+#titleFade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .9s}
 .doc-panel{background:#EFEBE0;color:#1a1a1a;z-index:30}
 .doc{width:min(430px,93vw);background:#fff;border:2px solid #1a1a1a}
 .docHead{background:#1a1a1a;color:#fff;padding:9px 13px;font-family:'Black Han Sans';font-size:16px}
@@ -328,8 +357,17 @@ input[type=range]{width:140px}
 </div>
 
 <div class="panel" id="intro">
-  <h1 class="big">심야물류센터<br>3층</h1>
+  <div id="titleClock" aria-hidden="true"><b id="titleTime">02:47</b><span>야간 3층</span></div>
+  <div id="titleSign">
+    <div class="wire l"></div><div class="wire r"></div>
+    <div class="plate">
+      <div class="zone">3F</div>
+      <div class="rule"></div>
+      <h1 class="name">심야물류센터</h1>
+    </div>
+  </div>
   <button class="btn" id="startBtn">근무 시작</button>
+  <div id="titleFade"></div>
 </div>
 
 <button id="introBoard" aria-label="내 채용 제외 내역">내 기록</button>
@@ -5152,6 +5190,7 @@ function tick() {
   var dt = Math.min(clock.getDelta(), 0.05);
   if (state === 'paji') return;
   if (state === 'maze') { if (!assignment && !leftDesk) elapsed += dt; return; }
+  if (state === 'intro') titleScene(dt);
   if (state === 'intercept') {closeOnWorker(dt);updateLamps();renderer.render(scene,camera);return;}
   if (state === 'play') {
     if(!assignment&&!leftDesk)elapsed += dt;
@@ -5229,6 +5268,114 @@ function tick() {
 /* ══════════════════════════════════════════════════════════
  * 시작
  * ══════════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════════
+ * 타이틀 — 카메라가 피킹 통로를 천천히 밀고 들어갑니다.
+ * 멀리 교차 통로로 지게차 경광등이 지나가고, 끝에는 길 잃은 로봇이 서 있습니다.
+ * ══════════════════════════════════════════════════════════ */
+var title = { t: 0, beacon: null, robot: null, amb: null, fading: false };
+var TITLE_X = -3.5, TITLE_Z0 = 31, TITLE_SPAN = 26, TITLE_LOOP = 64;
+function buildTitle() {
+  var g = new THREE.Group();
+  var body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.1, 2.2), new THREE.MeshLambertMaterial({ color: 0xd9a21b }));
+  body.position.y = .75; g.add(body);
+  var cab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 1.0), new THREE.MeshBasicMaterial({ color: 0x050607 }));
+  cab.position.set(0, 1.75, -.2); g.add(cab);
+  var mast = new THREE.Mesh(new THREE.BoxGeometry(.9, 2.6, .12), new THREE.MeshLambertMaterial({ color: 0x2b2d2f }));
+  mast.position.set(0, 1.4, 1.15); g.add(mast);
+  var lamp = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff9a1f }));
+  lamp.position.set(0, 2.36, -.3); g.add(lamp);
+  var haloMap = warehouseSurface(64, 64, function (c) {
+    var r = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,170,60,1)'); r.addColorStop(.35, 'rgba(255,140,30,.45)'); r.addColorStop(1, 'rgba(255,120,20,0)');
+    c.fillStyle = r; c.fillRect(0, 0, 64, 64);
+  });
+  var halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  halo.scale.set(3.2, 3.2, 1); halo.position.copy(lamp.position); g.add(halo);
+  var spot = new THREE.Mesh(new THREE.CircleGeometry(1.6, 24), new THREE.MeshBasicMaterial({ color: 0x3a7cff, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  spot.rotation.x = -Math.PI / 2; spot.position.set(0, .02, 3.2); g.add(spot);
+  g.visible = false; scene.add(g);
+  title.beacon = { g: g, halo: halo, lamp: lamp };
+}
+function titleRobot() {
+  if (title.robot) return;
+  title.robot = makeRobot({ x: TITLE_X - .4, z: -5.2 }, true);
+  title.robot.status = '경로 없음'; robotScreen(title.robot);
+  title.robot.g.rotation.y = .7;
+  robots.push(title.robot);
+}
+function titleScene(dt) {
+  if (!title.beacon) return;
+  if (!title.robot && robots.length === 0) titleRobot();
+  title.t += dt;
+  var loop = title.t % TITLE_LOOP, p = loop / TITLE_LOOP;
+  // fade to black at the end of each pass and start again at the top of the aisle
+  var fade = $('titleFade');
+  if (fade) {
+    var dark = loop > TITLE_LOOP - 1.2 || loop < .5;
+    if (dark !== title.fading) { title.fading = dark; fade.style.opacity = dark ? 1 : 0; }
+  }
+  var ease = p * p * (3 - 2 * p) * .35 + p * .65;
+  player.x = TITLE_X + Math.sin(title.t * .21) * .18;
+  player.z = TITLE_Z0 - ease * TITLE_SPAN;
+  player.yaw = Math.sin(title.t * .13) * .05;
+  player.pitch = .1 + Math.sin(title.t * .17) * .03;
+  camera.position.set(player.x, EYE + .15 + Math.sin(title.t * .9) * .012, player.z);
+  camera.rotation.set(0, 0, 0); camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+  if (cart.g) cart.g.visible = false;
+  // forklift crossing the far cross aisle every so often
+  var b = title.beacon, cycle = (title.t + 6) % 19, run = cycle / 9;
+  b.g.visible = run < 1;
+  if (b.g.visible) {
+    b.g.position.set(-14 + run * 28, 0, 0);
+    b.g.rotation.y = Math.PI / 2;
+    var blink = Math.sin(title.t * 7) > 0;
+    b.halo.material.opacity = blink ? 1 : .25; b.lamp.material.color.setHex(blink ? 0xffa52a : 0x6b3a10);
+    if (title.amb && run > .35 && run < .65) titleBeep(run);
+  }
+  if (title.robot) { var ring = title.robot.g.children[5]; if (ring && ring.material) ring.material.opacity = .45 + .4 * (Math.sin(title.t * 2.4) * .5 + .5); }
+  updateTitleClock();
+}
+function updateTitleClock() {
+  var el = $('titleTime'); if (!el) return;
+  var d = new Date(), t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  if (el.textContent !== t) el.textContent = t;
+}
+function titleBeep(run) {
+  var now = performance.now();
+  if (now - (title.beepAt || 0) < 520) return;
+  title.beepAt = now;
+  var pan = Math.max(-1, Math.min(1, (run - .5) * 2.4));
+  Snd.beep(pan, .012, 1180);
+}
+// Low building drone under the title: two soft tones and a slow breath, no hiss.
+function titleAmbience() {
+  if (title.amb || state !== 'intro') return;
+  Snd.init();
+  if (!Snd.ctx) return;
+  try { Snd.ctx.resume(); } catch (e) {}
+  var a = Snd.ctx, out = a.createGain(), lfo = a.createOscillator(), lfoGain = a.createGain();
+  out.gain.value = .0001; out.connect(Snd.master);
+  out.gain.setTargetAtTime(.05, a.currentTime, 1.4);
+  var oscs = [[57, 'sine', 1], [114.4, 'sine', .32], [171, 'triangle', .08]].map(function (v) {
+    var o = a.createOscillator(), g = a.createGain(); o.type = v[1]; o.frequency.value = v[0]; g.gain.value = v[2];
+    o.connect(g).connect(out); o.start(); return o;
+  });
+  lfo.frequency.value = .07; lfoGain.gain.value = .35; lfo.connect(lfoGain).connect(out.gain); lfo.start();
+  title.amb = { out: out, oscs: oscs.concat([lfo]) };
+}
+function endTitle() {
+  if (title.beacon) title.beacon.g.visible = false;
+  if (title.robot) { robots = robots.filter(function (r) { return r !== title.robot; }); scene.remove(title.robot.g); disposeTree(title.robot.g); title.robot = null; }
+  var f = $('titleFade'); if (f) { f.style.opacity = 0; title.fading = false; }
+  if (title.amb && Snd.ctx) {
+    var amb = title.amb, t = Snd.ctx.currentTime; title.amb = null;
+    amb.out.gain.cancelScheduledValues(t); amb.out.gain.setTargetAtTime(.0001, t, .25);
+    setTimeout(function () { amb.oscs.forEach(function (o) { try { o.stop(); } catch (e) {} }); amb.out.disconnect(); }, 1500);
+  }
+}
+document.addEventListener('pointerdown', function () { if (state === 'intro') titleAmbience(); }, true);
+document.addEventListener('keydown', function () { if (state === 'intro') titleAmbience(); }, true);
 /* ══════════════════════════════════════════════════════════
  * 오더피킹 로봇 — 바구니 선반을 싣고 피킹 랙 사이를 혼자 오갑니다.
  * 사람이 앞을 막으면 서서 기다립니다. 바깥에는 길 잃은 애들이 헤맵니다.
@@ -5486,6 +5633,7 @@ function resetRun() {
 }
 
 function start() {
+  endTitle();
   Snd.init();
   try { Snd.ctx && Snd.ctx.resume(); } catch (e) {}
   Snd.warm();
@@ -5533,6 +5681,7 @@ function init() {
   buildRackGlow();
   buildParked();
   buildGraph();
+  buildTitle();
   bindInput(); bindOptions();
 
   function resize() {
