@@ -2777,7 +2777,7 @@ function makeSupervisor(x,z) {
   var left=supervisorArm(trunk,uniform,-1,false),right=supervisorArm(trunk,uniform,1,true);
   g.position.set(x,0,z);scene.add(g);
   return {g:g,trunk:trunk,legs:legs,left:left,right:right,x:x,z:z,rank:'boss',node:null,path:[],step:0,gait:0,
-    addressing:false,gesture:0};
+    addressing:false,gesture:0,run:0};
 }
 
 function makePerson(x, z, rank) {
@@ -2821,14 +2821,18 @@ function makePerson(x, z, rank) {
 function poseManagerWalk(m, distance, dt) {
   var speed = dt > 0 ? distance / dt : 0;
   m.gait += (Math.min(1, speed / 1.45) - m.gait) * (1 - Math.exp(-9 * dt));
+  var run = Math.min(1,Math.max(0,(speed-2.6)/2.6));
+  m.run += (run-m.run)*(1-Math.exp(-8*dt));
   // A stride is driven by distance covered, so the feet stop when he arrives.
-  m.step += Math.min(distance, 4 * dt) * Math.PI / .68;
-  m.trunk.position.y = (1 - Math.cos(m.step * 2)) * .009 * m.gait;
+  m.step += distance * Math.PI / (.68 + .70*m.run);
+  m.trunk.rotation.x = .068*m.run;
+  m.trunk.position.y = (1 - Math.cos(m.step * 2)) * (.009+.015*m.run) * m.gait - .036*m.run;
   m.trunk.rotation.z = Math.sin(m.step) * .024 * m.gait;
   m.legs.forEach(function (leg, i) {
     var phase = m.step + i * Math.PI, swing = Math.max(0, Math.sin(phase));
-    var forward = -Math.cos(phase) * .160 * m.gait;
-    var drop = workerHip - workerAnkle - swing * .111 * m.gait;
+    var forward = -Math.cos(phase) * (.160+.105*m.run) * m.gait;
+    leg.hip.position.y = workerHip - .036*m.run;
+    var drop = leg.hip.position.y - workerAnkle - swing * (.111+.085*m.run) * m.gait;
     var cosKnee = (drop * drop + forward * forward - workerThigh * workerThigh - workerShin * workerShin)
                 / (2 * workerThigh * workerShin);
     var bend = Math.acos(Math.min(1, Math.max(-1, cosKnee)));
@@ -2837,12 +2841,12 @@ function poseManagerWalk(m, distance, dt) {
     leg.hip.rotation.x = tilt; leg.knee.rotation.x = bend;
     leg.ankle.rotation.x = -tilt - bend;
   });
-  var counter = Math.cos(m.step) * .36 * m.gait;
+  var counter = Math.cos(m.step) * (.36+.23*m.run) * m.gait;
   m.gesture += ((m.addressing ? 1 : 0) - m.gesture) * (1 - Math.exp(-6 * dt));
   var palm = m.gesture, rest = 1 - palm;
   m.left.shoulder.rotation.x = (-.05 - counter) * rest - .71 * palm;
   m.left.shoulder.rotation.z = -.10 - .12 * palm;
-  m.left.elbow.rotation.x = (-.21 + counter * .24) * rest - 1.47 * palm;
+  m.left.elbow.rotation.x = (-.21 - .32*m.run + counter * .24) * rest - 1.47 * palm;
   m.left.wrist.rotation.x = -.63 * palm;
   m.right.shoulder.rotation.x = -.11 + counter * .36;
   m.right.elbow.rotation.x = -.68 - counter * .14;
@@ -4387,8 +4391,11 @@ function updateManager(dt,inZone,wanted){
   }
   if(m.sees){m.lastX=player.x;m.lastZ=player.z;}
   if(m.sees&&d<=3.2&&m.age>=1.5&&aisleOpen(m.x,m.z,player.x,player.z)){startIntercept(m);return;}
-  var room=d<=3.2&&m.sees?0:2.05;
-  walkManager(m,m.lastX,m.lastZ,room,dt);
+  // Give the call time to register, then close the gap on a straight sprint.
+  var ramp=Math.max(0,Math.min(1,(m.age-1.1)/1.8));
+  var speed=m.sees ? 2.05+3.15*ramp*ramp*(3-2*ramp) : 2.05;
+  if(m.sees&&d<=3.2)speed=0;
+  walkManager(m,m.lastX,m.lastZ,speed,dt);
 }
 
 var assignmentLine='사우님은 가서 파지나 까세요.';
@@ -4449,7 +4456,7 @@ function captureAssignment(){
 function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';pajiFrame.title='파지 닌자';
-  pajiFrame.src='paji-ninja.html?shift=picking&v=escape2';document.body.appendChild(pajiFrame);
+  pajiFrame.src='paji-ninja.html?shift=picking&v=cut3';document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
