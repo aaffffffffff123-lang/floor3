@@ -3142,7 +3142,7 @@ function makeOrder(C, day) {
   });
 
   return { no: 'PK' + (100000 + Math.floor(Math.random() * 899999)),
-           items: items, cur: 0, done: false, area: area };
+           items: items, cur: 0, done: false, area: area, returnedFromPaji: false };
 }
 
 function renderPda() {
@@ -3661,7 +3661,7 @@ function endRun(kind) {
       $('fWhat').textContent='파지 정리 업무를 지시하였으나 작업이 지연되어 미정리 박스 다섯 개가 작업대 옆에 남아 있었음.';
       $('fSay').textContent='들어오는 박스를 제때 정리하지 못했습니다.';
     }else{
-      $('fWhat').textContent='오더 '+order.no+'의 마감 시각까지 '+(left?'배정된 피킹 '+left+'건을 완료하지 못함.':'피킹을 마친 물품을 출고 라인에 인계하지 못함.');
+      $('fWhat').textContent='파지 정리 후 피킹에 복귀하였으나 오더 '+order.no+'의 마감 시각까지 '+(left?'배정된 피킹 '+left+'건을 완료하지 못함.':'피킹을 마친 물품을 출고 라인에 인계하지 못함.');
       $('fSay').textContent=left?'마감 시각까지 배정 물량을 모두 담지 못했습니다.':'물품을 담았지만 마감 전에 출고 라인까지 가지 못했습니다.';
     }
     setTimeout(function () { $('fact').classList.remove('hide'); }, 700);
@@ -4354,8 +4354,10 @@ function closeOnWorker(dt){
   camera.rotation.set(0,0,0);camera.rotateY(player.yaw);camera.rotateX(player.pitch);
   updateLabels();
   if(d<=m.stopRange+.025&&m.closeTime>=1.2){
-    if(leftDesk){state='play';endRun('absence');}
-    else beginDispatch(m);
+    if(leftDesk || order.returnedFromPaji){
+      state='play';
+      endRun(leftDesk ? 'absence' : 'boss');
+    }else beginDispatch(m);
   }
 }
 function updateManager(dt,inZone,wanted){
@@ -4497,6 +4499,7 @@ function finishAssignment(outcome,missedOutside){
     $('vig').className='';updateHud(999);hint('파지 작업 종료',1700);return;
   }
   if(outcome==='lost'){endRun('paji');return;}
+  order.returnedFromPaji=true;
   if(riding)dismount();
   player.x=home.x;player.z=home.z;player.yaw=home.yaw;player.pitch=home.pitch;
   cart.x=home.cx;cart.z=home.cz;cart.dir=home.dir;updatePlayer(0);
@@ -4890,6 +4893,7 @@ function init() {
   }else if (window.location.hash === '#paji-picking') {
     history.replaceState(history.state, '', window.location.pathname + window.location.search);
     showStar(false); start();
+    order.returnedFromPaji=true;
     // A navigation from the standalone game can require a fresh gesture for audio.
     if (Snd.ctx && Snd.ctx.state === 'suspended') {
       window.addEventListener('pointerdown', function () { Snd.ctx.resume().catch(function () {}); }, {once:true});
