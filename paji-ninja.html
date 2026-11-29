@@ -51,7 +51,7 @@ body.ready #deskToggle{z-index:5}
 #pauseGo{width:100%;padding:13px 0;border-radius:6px;font-size:17px;background:#f0b84f;color:#2a2416;border:1px solid #ffd98e;border-bottom:4px solid #a87521}
 @media(max-width:560px){#pauseBtn{width:37px;height:37px}}
 #rollChain{font-variant-numeric:tabular-nums}
-#arcadeFace{position:fixed;z-index:9;left:calc(4px + env(safe-area-inset-left));top:calc(36px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#arcadeFace{position:fixed;z-index:9;left:calc(2px + env(safe-area-inset-left));top:calc(2px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
 #arcadeFace:active svg{transform:scale(.88)}
 </style>
@@ -466,6 +466,9 @@ function makeKnife(){
  projection.add(ridge);
 }
 makeKnife();
+// Where the cutter's middle and underside sit relative to its point, so it can be laid flat on the ledge.
+knife.updateMatrixWorld(true);
+const knifeBox=new THREE.Box3().setFromObject(knife),knifeMid=knifeBox.getCenter(new THREE.Vector3()),knifeFoot=-knifeBox.min.y;
 knife.userData.paintLayer=5;
 let contactPaper=null;
 if(renderer.software){
@@ -1051,14 +1054,15 @@ const LAYOUTS={
    dir:V(0,0,1),mid:[.42,-.25],cage:[-1.5,-2.9],cageYaw:Math.PI/2,cartOut:V(-1,0,0),
    tote:[-1.3,.35],pile:[1.98,3.1],dolly:[-1.3,4.45],dollyIn:[-4.8,4.45],
    boss:[[-1.25,-5.55,1],[2.05,-4.8],[2.08,-3.8],[2.05,-2.8]]},
- // Near-square screens (an unfolded phone) and wide screens: the row runs across,
- // the cage stands behind it, the pile at the entry end and the goods tote at the far end.
- square:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:.9,fitW:8.7,fitH:6.6,
-   dir:V(-1,0,0),mid:[.45,.45],cage:[.2,-2.35],cageYaw:0,cartOut:V(1,0,0),
+ // Near-square screens (an unfolded phone) and wide screens: the row runs across and the cage stands
+ // far enough behind it that even the tallest carton on the rollers never covers the cage on screen.
+ // The pile is at the entry end, the goods tote at the far end.
+ square:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:1.33,fitW:8.7,fitH:7.0,
+   dir:V(-1,0,0),mid:[.45,.45],cage:[.2,-3.15],cageYaw:0,cartOut:V(1,0,0),
    tote:[2.95,2.35],pile:[-3.55,2.25],dolly:[-3.85,-2.6],dollyIn:[-8.5,-2.6],
    boss:[[-1.25,-5.55,1],[3.95,-3.2],[3.98,-2.2],[3.85,.7]]},
- wide:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:.85,fitW:9.9,fitH:6.5,
-   dir:V(-1,0,0),mid:[.55,.45],cage:[.3,-1.95],cageYaw:0,cartOut:V(1,0,0),
+ wide:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:1.39,fitW:9.9,fitH:7.1,
+   dir:V(-1,0,0),mid:[.55,.45],cage:[.3,-3.15],cageYaw:0,cartOut:V(1,0,0),
    tote:[4.0,2.0],pile:[-3.6,2.05],dolly:[-4.0,-2.3],dollyIn:[-9.5,-2.3],
    boss:[[-1.25,-5.55,1],[4.45,-2.9],[4.5,-1.9],[4.4,.5]]}
 };
@@ -1078,7 +1082,11 @@ function applyLayout(name){
  goodsTote.position.copy(at(L.tote[0],L.tote[1]));goodsTote.rotation.y=0;
  pileBase.position.copy(at(L.pile[0],L.pile[1]));pileBase.rotation.y=0;
  L.dollyPark=at(L.dolly[0],L.dolly[1]);L.dollyFrom=at(L.dollyIn[0],L.dollyIn[1]);dolly.rotation.y=Math.PI/2;
- lineTable.updateMatrixWorld(true);L.knifePark=lineTable.localToWorld(V(tableHalf-.55,ROLLER_TOP-.06,-(LINE_W/2+.27)));
+ lineTable.updateMatrixWorld(true);
+ // The cutter rests flat along the ledge with its middle over the middle of the ledge, clear of the rail and the sign.
+ L.knifeYaw=L.lineYaw+.04;
+ const ledge=lineTable.localToWorld(V(tableHalf-.55,ROLLER_TOP-.1+.0175,-(LINE_W/2+.27))),kc=Math.cos(L.knifeYaw),ks=Math.sin(L.knifeYaw);
+ L.knifePark=ledge.clone().sub(V(knifeMid.x*kc+knifeMid.z*ks,0,-knifeMid.x*ks+knifeMid.z*kc)).setY(ledge.y+knifeFoot+.002);
  L.bossPath=L.boss.map(p=>p[2]?V(p[0],0,p[1]):at(p[0],p[1]));
  for(const c of pile)c.settle=true;
  if(manager.g.visible){manager.g.position.copy(L.bossPath[Math.min(boss.at,L.bossPath.length-1)]);}
@@ -1576,7 +1584,8 @@ function placeKnife(p,prev){
 }
 function showKnife(dt){
  if(active&&(round==='live'||round==='draining')){knife.position.copy(knifePoint);knife.rotation.set(0,knifeDir,0);return;}
- knife.position.lerp(L.knifePark,1-Math.exp(-dt*14));const rest=L.lineYaw-.36;knife.rotation.y+=(rest-knife.rotation.y)*(1-Math.exp(-dt*14));
+ knife.position.lerp(L.knifePark,1-Math.exp(-dt*14));const turn=((L.knifeYaw-knife.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+ knife.rotation.set(0,knife.rotation.y+turn*(1-Math.exp(-dt*14)),0);
 }
 function cancelStroke(){if(!active)return;redrawUntil=performance.now()+650;const id=active.id;active=null;try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch(_){}}
 function releaseInput(){cancelStroke();clearFx();}
@@ -2003,7 +2012,7 @@ function frame(now){
  drawFx();
 }
 if(onShift&&$('arcadeFace'))$('arcadeFace').hidden=true;
-resize();placeFirst();knife.position.copy(L.knifePark);updatePanel();window.addEventListener('resize',resize);requestAnimationFrame(frame);
+resize();placeFirst();knife.position.copy(L.knifePark);knife.rotation.set(0,L.knifeYaw,0);updatePanel();window.addEventListener('resize',resize);requestAnimationFrame(frame);
 reportDesk('paji-ready');
 })();
 

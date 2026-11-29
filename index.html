@@ -38,13 +38,14 @@ body{font-family:'Gothic A1',sans-serif;color:#fff;user-select:none;touch-action
 #cv{display:block;width:100%;height:100%}
 #hud{position:fixed;inset:0;pointer-events:none}
 
-#top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:14px;right:62px}
-#timebar{height:5px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
+#top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(50px + env(safe-area-inset-left));right:62px}
+#topbar{display:flex;align-items:center;gap:9px}
+#timebar{flex:0 1 auto;width:min(44vw,300px);min-width:56px;height:5px;background:rgba(255,255,255,.14);border-radius:3px;overflow:hidden}
 #timefill{height:100%;width:100%;background:#5FB8FF;transition:background .4s}
 #timefill.warn{background:#FFB020}
 #timefill.late{background:#FF4B2E}
-#topline{display:flex;justify-content:space-between;margin-top:6px;
-  font-family:'Nanum Gothic Coding',monospace;font-size:11.5px;color:#c3c9d1;text-shadow:0 1px 4px #000}
+#topline,#tlRight{font-family:'Nanum Gothic Coding',monospace;font-size:11.5px;color:#c3c9d1;text-shadow:0 1px 4px #000}
+#topline{margin-top:5px}#tlRight{white-space:nowrap}
 
 #pda{position:absolute;left:50%;bottom:0;width:min(300px,80vw);background:#12161a;
   border:3px solid #2f353c;border-radius:14px 14px 0 0;
@@ -133,8 +134,8 @@ body.pdaup #btnPick,body.pdaup #gear,body.pdaup #pauseBtn,body.pdaup #safe,body.
 #burn{position:absolute;inset:0;opacity:0;
   background:radial-gradient(circle at 50% 48%, rgba(255,60,60,.85) 0 6%, rgba(120,0,0,.55) 12%, rgba(0,0,0,0) 34%)}
 
-#pickCue{display:none;position:absolute;top:calc(44px + env(safe-area-inset-top));left:14px;
-  font:12px 'Gothic A1',sans-serif;color:#d5dcd8;text-shadow:0 1px 3px #000;pointer-events:none}
+#pickCue{display:none;position:absolute;top:calc(50px + env(safe-area-inset-top));left:calc(50px + env(safe-area-inset-left));
+  font:13px 'Gothic A1',sans-serif;color:#d5dcd8;text-shadow:0 1px 3px #000;pointer-events:none}
 #pickCue.on{display:block}
 #pickReticle{display:none;position:absolute;left:50%;top:50%;width:5px;height:5px;
   transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 1px #202527;pointer-events:none}
@@ -324,7 +325,7 @@ input[type=range]{width:140px}
 #pajiShift[hidden]{display:none}
 #pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
 #mazeFrame{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#000}
-#arcadeFace{position:fixed;z-index:10000;left:calc(4px + env(safe-area-inset-left));top:calc(36px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#arcadeFace{position:fixed;z-index:10000;left:calc(2px + env(safe-area-inset-left));top:calc(2px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
 #arcadeFace:active svg{transform:scale(.88)}
 #glReload{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0a0b0dee;color:#e7eaed;font:600 15px sans-serif}
@@ -336,9 +337,10 @@ input[type=range]{width:140px}
 <div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>피킹 시간도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div>
 
 <div id="hud">
+  <div id="vig"></div>
   <div id="top">
-    <div id="timebar"><div id="timefill"></div></div>
-    <div id="topline"><span id="tlLeft">—</span><span id="tlRight">—</span></div>
+    <div id="topbar"><div id="timebar"><div id="timefill"></div></div><span id="tlRight">—</span></div>
+    <div id="topline"><span id="tlLeft">—</span></div>
   </div>
 
   <div id="pda">
@@ -355,7 +357,6 @@ input[type=range]{width:140px}
   <div id="dispatchLine" role="status" hidden></div>
   <div id="yardGuide" hidden><i id="yardBearing" aria-hidden="true">↑</i><span id="yardText"></span></div>
   <span id="pickCue">선반 칸을 탭</span><span id="pickReticle" aria-hidden="true"></span>
-  <div id="vig"></div>
   <div id="burn"></div>
   <div id="flash"></div>
 
@@ -4084,10 +4085,20 @@ function hitsBox(x, z, r) {
   }
   return false;
 }
+function cartIntoRobot(px, pz) {
+  if (!cart.g || !cart.g.visible || cart.parked) return false;
+  var s = Math.sin(player.yaw), c = Math.cos(player.yaw), fx = px - s * 1.45, fz = pz - c * 1.45;
+  var ox = player.x - s * 1.45, oz = player.z - c * 1.45;
+  for (var i = 0; i < robots.length; i++) {
+    var r = robots[i], d1 = Math.hypot(r.x - fx, r.z - fz);
+    if (d1 < 1.05 && d1 < Math.hypot(r.x - ox, r.z - oz)) return true;
+  }
+  return false;
+}
 function movePlayer(dx, dz) {
   var nx = player.x + dx, nz = player.z + dz;
-  if (blockedByDebris(nx, player.z) || robotBlocks(nx, player.z)) nx = player.x;
-  if (blockedByDebris(nx, nz) || robotBlocks(nx, nz)) nz = player.z;
+  if (blockedByDebris(nx, player.z) || robotBlocks(nx, player.z) || cartIntoRobot(nx, player.z)) nx = player.x;
+  if (blockedByDebris(nx, nz) || robotBlocks(nx, nz) || cartIntoRobot(nx, nz)) nz = player.z;
   if (hitsBox(nx, player.z, PLAYER_R)) nx = player.x;
   if (hitsBox(nx, nz, PLAYER_R)) nz = player.z;
   player.x = nx; player.z = nz;
@@ -4733,6 +4744,18 @@ function updatePlayer(dt) {
   cart.g.rotation.y = cart.dir;
 }
 
+function truckJammed(t, nx, nz) {
+  var i, o;
+  for (i = 0; i < robots.length; i++) {
+    o = robots[i];
+    if (Math.hypot(o.x - nx, o.z - nz) < 1.25 + ROBOT_R && Math.hypot(o.x - nx, o.z - nz) < Math.hypot(o.x - t.x, o.z - t.z)) return true;
+  }
+  for (i = 0; i < trucks.length; i++) {
+    o = trucks[i]; if (o === t) continue;
+    if (Math.hypot(o.x - nx, o.z - nz) < 2.5 && Math.hypot(o.x - nx, o.z - nz) < Math.hypot(o.x - t.x, o.z - t.z)) return true;
+  }
+  return false;
+}
 function updateTruck(t, dt) {
   var held = false, s, sp2, dP, dT, visible;
   for (s = 0; s < spotters.length; s++) {
@@ -4789,9 +4812,13 @@ function updateTruck(t, dt) {
       // 랙은 통과하지 못합니다. 코너를 크게 돌다 긁히면 거기서 멈춥니다.
       if (hitsBox(nx, nz, 0.9)) {
         t.speed = 0; t.path = []; t.repathAt = 0.9;
+      } else if (truckJammed(t, nx, nz)) {
+        // 로봇이나 다른 지게차가 앞을 막으면 서서 기다리다 다른 길을 찾습니다.
+        t.speed = 0; t.jam = (t.jam || 0) + dt;
+        if (t.jam > 1.6) { t.jam = 0; t.path = []; t.repathAt = 1.2; }
       } else {
         // 잔해는 지게차가 그냥 지나갑니다. 막히는 건 사람뿐입니다.
-        t.x = nx; t.z = nz;
+        t.jam = 0; t.x = nx; t.z = nz;
       }
     }
   }
@@ -5657,11 +5684,19 @@ function makeRobot(node, lost) {
   part(B(.06, .12, .05), M.lidar, .44, .93, .26);
   var glow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.25), new THREE.MeshBasicMaterial({
     color: lost ? 0xff9a3a : 0x4fd6ff, transparent: true, opacity: .10, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.rotation.x = -Math.PI / 2; glow.position.set(0, .015, .2); g.add(glow);
+  glow.rotation.x = -Math.PI / 2; glow.position.set(0, .015, -.2); g.add(glow);
+  // Red safety lines on the floor round the base, like a forklift's red zone but in separate strokes.
+  if (!M.zone) M.zone = new THREE.MeshBasicMaterial({ color: 0xFF2A1A, transparent: true, opacity: .82,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  [[0, -.86, .62, .045], [0, .86, .50, .045], [.66, -.30, .045, .34], [-.66, -.30, .045, .34],
+   [.66, .34, .045, .26], [-.66, .34, .045, .26]].forEach(function (l) {
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(l[2], l[3]), M.zone);
+    m.rotation.x = -Math.PI / 2; m.position.set(l[0], .017, l[1]); g.add(m);
+  });
   scene.add(g);
   var r = { g: g, ring: ring, screen: screen, glow: glow, lost: lost, node: node, x: node.x, z: node.z,
     dir: Math.random() * Math.PI * 2, speed: 0, path: [], wait: 0, blocked: 0, status: '', code: '',
-    load: Math.random(), chimeAt: 0, twitch: 0, spin: 0 };
+    load: Math.random(), chimeAt: 0, twitch: 0, spin: 0, patience: 1.2 + Math.random() * 2.2 };
   r.code = lost ? 'E' + (100 + Math.floor(Math.random() * 900)) : 'PK' + (1000 + Math.floor(Math.random() * 9000));
   setRobotStatus(r, lost ? '경로 없음' : '이동 중');
   g.position.set(r.x, 0, r.z);
@@ -5672,15 +5707,36 @@ function spawnRobots(count, lostCount) {
   var inside = world.nodes.filter(function (n) { return !n.wild && inPickingArea(n.x, n.z); });
   for (var i = 0; i < count && inside.length; i++) {
     var n = inside[Math.floor(Math.random() * inside.length)];
-    if (Math.hypot(n.x - player.x, n.z - player.z) < 14) { i--; inside.splice(inside.indexOf(n), 1); continue; }
+    if (Math.hypot(n.x - player.x, n.z - player.z) < 14 || occupied(n)) { i--; inside.splice(inside.indexOf(n), 1); continue; }
     robots.push(makeRobot(n, false));
   }
-  for (var k = 0; k < lostCount && world.wildNodes.length; k++)
-    robots.push(makeRobot(world.wildNodes[Math.floor(Math.random() * world.wildNodes.length)], true));
+  var wild = world.wildNodes.slice();
+  for (var k = 0; k < lostCount && wild.length; k++) {
+    var w = wild.splice(Math.floor(Math.random() * wild.length), 1)[0];
+    if (occupied(w)) { k--; continue; }
+    robots.push(makeRobot(w, true));
+  }
+  function occupied(n) {
+    return robots.some(function (o) { return Math.hypot(o.x - n.x, o.z - n.z) < 2.4; }) ||
+           trucks.some(function (t) { return Math.hypot(t.x - n.x, t.z - n.z) < 3.2; });
+  }
 }
 function clearRobots() {
   robots.forEach(function (r) { scene.remove(r.g); disposeTree(r.g); });
   robots = [];
+}
+// Everything a robot must not drive through: the other robots, forklifts, people and the worker's cart.
+var ROBOT_R = .55;
+function robotObstacles(self) {
+  var out = [], i;
+  for (i = 0; i < robots.length; i++) if (robots[i] !== self) out.push({ x: robots[i].x, z: robots[i].z, r: ROBOT_R, bot: true });
+  for (i = 0; i < trucks.length; i++) out.push({ x: trucks[i].x, z: trucks[i].z, r: 1.25 });
+  for (i = 0; i < parked.length; i++) if (parked[i] !== riding) out.push({ x: parked[i].x, z: parked[i].z, r: 1.25 });
+  for (i = 0; i < spotters.length; i++) out.push({ x: spotters[i].x, z: spotters[i].z, r: .4 });
+  if (manager) out.push({ x: manager.x, z: manager.z, r: .4 });
+  out.push({ x: player.x, z: player.z, r: riding ? 1.25 : .4, worker: true });
+  if (cart.g && cart.g.visible && !riding) out.push({ x: cart.x, z: cart.z, r: .55, worker: !cart.parked });
+  return out;
 }
 function robotBlocks(x, z) {
   for (var i = 0; i < robots.length; i++) {
@@ -5700,7 +5756,6 @@ function updateRobots(dt) {
   var now = performance.now();
   for (var i = 0; i < robots.length; i++) {
     var r = robots[i], dx = player.x - r.x, dz = player.z - r.z, dist = Math.hypot(dx, dz);
-    var ahead = Math.abs(((Math.atan2(dx, dz) - r.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < .7;
     var want = r.lost ? .62 : 1.35;
     if (r.wait > 0) {
       r.wait -= dt; want = 0;
@@ -5728,20 +5783,38 @@ function updateRobots(dt) {
         }
       }
     }
-    // A worker in front of its lidar stops it. It waits, then goes around.
-    if (dist < 1.9 && ahead && r.wait <= 0) {
-      want = 0; r.blocked += dt;
-      if (r.blocked < dt * 1.5) { setRobotStatus(r, '전방 장애물'); robotChime(r, dist, 'stop'); }
-      if (r.blocked > 4) { r.path = []; r.blocked = 0; r.dir += Math.PI * .5; }
-    } else r.blocked = 0;
-    r.speed += (want - r.speed) * Math.min(1, dt * 3);
+    // Anything in front of its lidar stops it: a worker, another robot, a forklift. It waits, then goes around.
+    // Two robots nose to nose do not wait for ever; the less patient one turns off and finds another way.
+    var obs = robotObstacles(r), stopFor = null, gapMin = 1e9, k, o, ox, oz, od;
+    if (r.wait <= 0) {
+      for (k = 0; k < obs.length; k++) {
+        o = obs[k]; ox = o.x - r.x; oz = o.z - r.z; od = Math.hypot(ox, oz);
+        var gap = od - ROBOT_R - o.r;
+        var inFront = Math.abs(((Math.atan2(ox, oz) - r.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < .75;
+        if (inFront && gap < (o.worker ? .95 : .7) && gap < gapMin) { gapMin = gap; stopFor = o; }
+      }
+    }
+    r.speed += ((stopFor ? 0 : want) - r.speed) * Math.min(1, dt * 3);
     var nx = r.x + Math.sin(r.dir) * r.speed * dt, nz = r.z + Math.cos(r.dir) * r.speed * dt;
-    if (hitsBox(nx, nz, .5) || Math.hypot(nx - player.x, nz - player.z) < .9) {
-      r.speed = 0;
-      if (r.lost) { r.twitch = .5; r.path = []; r.wait = 1.5 + Math.random() * 2; }
-    } else { r.x = nx; r.z = nz; }
+    var clash = hitsBox(nx, nz, .5);
+    for (k = 0; !clash && k < obs.length; k++) {
+      o = obs[k];
+      var d1 = Math.hypot(o.x - nx, o.z - nz);
+      if (d1 < ROBOT_R + o.r && d1 < Math.hypot(o.x - r.x, o.z - r.z)) { clash = true; if (!stopFor) stopFor = o; }
+    }
+    if (stopFor && r.wait <= 0) {
+      r.blocked += dt;
+      if (r.blocked < dt * 1.5) { setRobotStatus(r, '전방 장애물'); robotChime(r, dist, 'stop'); }
+      // Giving up means backing off to the last crossing and choosing a new route from there.
+      if (r.blocked > (stopFor.worker ? 4 : stopFor.bot ? r.patience : 2.4)) { r.path = [r.node.id]; r.blocked = 0; }
+    } else r.blocked = 0;
+    if (clash) {
+      r.speed = 0; r.stuck = (r.stuck || 0) + dt;
+      if (r.lost && !stopFor) { r.twitch = .5; r.path = []; r.wait = 1.5 + Math.random() * 2; }
+      else if (r.stuck > 2) { r.path = [r.node.id]; r.stuck = 0; }
+    } else { r.x = nx; r.z = nz; r.stuck = 0; }
     if (r.twitch > 0) { r.twitch -= dt; r.dir += Math.sin(now / 45) * dt * 2.5; }
-    r.g.position.set(r.x, 0, r.z); r.g.rotation.y = r.dir;
+    r.g.position.set(r.x, 0, r.z); r.g.rotation.y = r.dir + Math.PI;
     var blink = r.lost ? (Math.sin(now / 260 + i) > 0 ? .9 : .25) : .55 + .3 * Math.sin(now / 420 + i);
     r.ring.material.opacity = blink; r.glow.material.opacity = (r.lost ? .035 : .045) * (blindMs > 0 ? .3 : 1);
     if (r.speed > .3 && now > r.chimeAt) { r.chimeAt = now + (r.lost ? 6000 : 4200) + Math.random() * 2000; robotChime(r, dist, r.lost ? 'lost' : 'move'); }
