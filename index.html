@@ -1218,7 +1218,7 @@ function openMaze(i) {
   var pda = !pdaUsedToday && Math.random() < 1 / 3;
   mazeFrame = document.createElement('iframe');
   mazeFrame.id = 'mazeFrame'; mazeFrame.title = '공파렛트 야적장';
-  mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=6';
+  mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=7';
   document.body.appendChild(mazeFrame); mazeFrame.focus();
 }
 function closeMaze() {

@@ -450,18 +450,49 @@ function makeForklift() {
   var blue = new THREE.Mesh(new THREE.CircleGeometry(.42, 18), new THREE.MeshBasicMaterial({ color: 0x2f7dff, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
   blue.rotation.x = -Math.PI / 2; scene.add(blue);
   scene.add(g);
-  return { g: g, beam: beam, beacon: beacon, blue: blue, x: 0, z: 0, dir: 0, speed: 0, path: [], mode: 'patrol', lostT: 0, seen: null, beepAt: 0, wait: 0 };
+  return { g: g, beam: beam, beacon: beacon, blue: blue, x: 0, z: 0, dir: 0, speed: 0, path: [], mode: 'hunt', lostT: 0, seen: null, beepAt: 0, wait: 0 };
 }
+// The forklift is not waiting ahead of you: it comes in behind you once the way in has closed, and follows the way you went.
+// From day 4 a second one comes in after it. Until then they are parked far outside, still in the scene.
 var trucks = [];
 (function placeTrucks() {
-  var n = DAY >= 4 ? 2 : 1, cells = [];
-  for (var y = 0; y < H - 3; y++) for (var x = 0; x < W; x++) cells.push({ x: x, y: y });
-  cells.sort(function () { return rnd() - .5; });
+  var n = DAY >= 4 ? 2 : 1;
   for (var i = 0; i < n; i++) {
-    var t = makeForklift(), c = cells[i], p = cellPos(c);
-    t.x = p.x; t.z = p.z; t.cell = c; trucks.push(t);
+    var t = makeForklift(); t.active = false; t.mode = 'hunt'; t.trailAt = 0; t.x = t.z = 999;
+    t.g.position.set(999, 0, 999); t.blue.position.set(999, .02, 999); trucks.push(t);
   }
 })();
+// Every cell you step into, in order, wrong turns included. The forklift tracks you along it,
+// so time you lose doubling back costs it the same; it only gains on you while you stand still.
+var trail = [{ x: START.x, y: START.y }];
+function recordTrail() {
+  var c = cellOf(player.x, player.z), last = trail[trail.length - 1];
+  if (last.x !== c.x || last.y !== c.y) trail.push({ x: c.x, y: c.y });
+}
+function inSight(x, z) {
+  // Whether a spot is in front of you with nothing in between.
+  var dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz);
+  if (d < 1.5) return true;
+  if ((-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d < .1) return false;
+  return lineClear(player.x, player.z, x, z);
+}
+// How long it waits outside, how far in you must be, and how fast it tracks you (a little faster each day).
+var TRACK = { delay: 2.5, cells: 2, speed: 1.5 };
+var inT = 0;
+function letTrucksIn(dt) {
+  // One at a time through the closed entrance, out of your sight, once you are two cells in.
+  if (!sealed) return;
+  inT += dt;
+  for (var i = 0; i < trucks.length; i++) {
+    var t = trucks[i];
+    if (t.active) continue;
+    var p = cellPos(START);
+    if (inT < TRACK.delay + i * 12 || distCells(cellOf(player.x, player.z), START) < TRACK.cells || inSight(p.x, p.z)) return;
+    if (trucks.some(function (o) { return o.active && Math.hypot(o.x - p.x, o.z - p.z) < 3.5; })) return;
+    t.active = true; t.x = p.x; t.z = p.z; t.dir = Math.PI; t.speed = 0; t.path = []; t.trailAt = 0; t.mode = 'hunt'; t.wait = .4; t.lostT = 0;
+    return;
+  }
+}
 
 /* ── 플레이어 ── */
 var player = { x: startPos.x, z: startPos.z + .4, yaw: 0, pitch: 0, r: .3 };
@@ -641,7 +672,7 @@ function lineClear(ax, az, bx, bz) {
 function updateTruck(t, i, dt) {
   var here = cellOf(t.x, t.z), mine = cellOf(player.x, player.z);
   if (sees(t)) { if (t.mode !== 'chase') { t.path = []; t.wait = 0; spotted(); } t.mode = 'chase'; t.lostT = 0; t.seen = mine; }
-  else if (t.mode === 'chase') { t.lostT += dt; if (t.lostT > 4.5) { t.mode = 'patrol'; t.path = []; } }
+  else if (t.mode === 'chase') { t.lostT += dt; if (t.lostT > 4.5) { t.mode = 'hunt'; t.path = []; t.lostTrail = true; } }
   // Close in: while it has you and nothing stands between, it drives straight at you, right into the corner you back into.
   // With a pallet wall between, it goes round by the aisles instead of pressing against the wall.
   var pd = Math.hypot(player.x - t.x, player.z - t.z), sameCell = here.x === mine.x && here.y === mine.y;
@@ -660,12 +691,19 @@ function updateTruck(t, i, dt) {
     if (t.stuckT > .8) { t.stuckT = 0; t.noDirect = 1.2; }
   } else if (t.wait > 0) { t.wait -= dt; t.speed = 0; }
   else {
-    if (!t.path.length || (t.mode === 'chase' && t.repath <= 0)) {
-      var goal = t.mode === 'chase' && t.seen ? t.seen : { x: Math.floor(rnd() * W), y: Math.floor(rnd() * H) };
+    if (!t.path.length || t.repath <= 0) {
+      var goal;
+      if (t.mode === 'chase' && t.seen) goal = t.seen;
+      else {
+        // Tracking: the next cell along the way you went. After a chase it picks the way up again from where it lost you.
+        if (t.lostTrail) { for (var k = trail.length - 1; k >= 0; k--) if (trail[k].x === here.x && trail[k].y === here.y) { t.trailAt = k; break; } t.lostTrail = false; }
+        while (t.trailAt < trail.length - 1 && trail[t.trailAt].x === here.x && trail[t.trailAt].y === here.y) t.trailAt++;
+        goal = trail[t.trailAt];
+      }
       t.path = bfs(here, goal); t.repath = .8;
       // Already in the cell where it last saw you: look round from its centre.
       if (!t.path.length && t.mode === 'chase') t.path = [here];
-      if (!t.path.length) { t.wait = 1 + rnd() * 2; }
+      if (!t.path.length) { t.wait = .3; }
     }
     t.repath -= dt;
     var target = t.path[0];
@@ -675,7 +713,7 @@ function updateTruck(t, i, dt) {
       else {
         var want = Math.atan2(dx, dz), turnBy = ((want - t.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
         t.dir += Math.max(-2.4 * dt, Math.min(2.4 * dt, turnBy));
-        var max = (t.mode === 'chase' ? 2.75 + Math.min(.5, (DAY - 1) * .06) : 1.5) * (Math.abs(turnBy) > .6 ? .2 : 1);
+        var max = (t.mode === 'chase' ? 2.75 + Math.min(.5, (DAY - 1) * .06) : TRACK.speed + Math.min(.35, (DAY - 1) * .05)) * (Math.abs(turnBy) > .6 ? .2 : 1);
         t.speed += (max - t.speed) * Math.min(1, dt * 2.4);
         var step = Math.min(d, t.speed * dt);
         t.x += Math.sin(t.dir) * step; t.z += Math.cos(t.dir) * step;
@@ -731,12 +769,13 @@ function frame(now) {
   clockT += dt;
   if (state === 'enter') {
     if (clockT > .3) $('fade').style.opacity = 0;
-    if (clockT > .6) { state = 'play'; hint('안에서 지게차가 다닙니다. 마주치면 도망치세요', 3200); setTimeout(function () { if (state === 'play') hint('출구는 들어온 반대편 · 파렛트 위로 새는 불빛 쪽', 3600); }, 3600); }
+    if (clockT > .6) { state = 'play'; hint('지게차가 뒤따라 들어옵니다. 마주치면 도망치세요', 3200); setTimeout(function () { if (state === 'play') hint('출구는 들어온 반대편 · 파렛트 위로 새는 불빛 쪽', 3600); }, 3600); }
   }
   if (state === 'play') {
     lookStep(dt);
     movePlayer(dt);
     if (!sealed) { sealT += dt; if (sealT > 2.6 || player.z < startPos.z - 1.5) sealEntrance(); }
+    recordTrail(); letTrucksIn(dt);
     if (pda && !pdaTaken && Math.hypot(player.x - pda.g.position.x, player.z - pda.g.position.z) < .9) {
       pdaTaken = true; scene.remove(pda.g); sound.pick(); $('pdaMark').classList.add('on');
       hint('누가 떨어뜨린 PDA를 주웠습니다', 2600);
@@ -746,9 +785,9 @@ function frame(now) {
   }
   updateSeal(dt);
   var nearest = 99;
-  trucks.forEach(function (t, i) { if (state !== 'out') nearest = Math.min(nearest, updateTruck(t, i, dt)); });
+  trucks.forEach(function (t, i) { if (state !== 'out' && t.active) nearest = Math.min(nearest, updateTruck(t, i, dt)); });
   if (state === 'caught') {
-    caughtT += dt; var t0 = trucks.reduce(function (a, b) { return Math.hypot(b.x - player.x, b.z - player.z) < Math.hypot(a.x - player.x, a.z - player.z) ? b : a; });
+    caughtT += dt; var t0 = trucks.filter(function (t) { return t.active; }).reduce(function (a, b) { return Math.hypot(b.x - player.x, b.z - player.z) < Math.hypot(a.x - player.x, a.z - player.z) ? b : a; });
     t0.speed = 0;
   }
   if (sound.wind) sound.wind.gain.setTargetAtTime(.05 + .04 * Math.sin(clockT * .3), sound.ctx.currentTime, .5);
