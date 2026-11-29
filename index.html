@@ -1206,6 +1206,7 @@ function mazeGateAt(x, z) {
 function parkCartAtGate(i) {
   // Left to one side of the opening, nose towards the stacks.
   var g = mazeGates[i];
+  cart.gate = i;
   cart.x = g.x + g.fx * 2.2 + g.rx * 1.7; cart.z = g.z + g.fz * 2.2 + g.rz * 1.7; cart.dir = Math.atan2(-g.fx, -g.fz);
   if (hitsBox(cart.x, cart.z, .4)) { cart.x = g.x + g.fx * 2.2 - g.rx * 1.7; cart.z = g.z + g.fz * 2.2 - g.rz * 1.7; }
   cart.g.position.set(cart.x, 0, cart.z); cart.g.rotation.y = cart.dir;
@@ -1231,13 +1232,16 @@ function standAtGate(i) {
   var g = mazeGates[i];
   player.x = g.x + g.fx * 2.4; player.z = g.z + g.fz * 2.4;
   player.yaw = Math.atan2(-g.fx, -g.fz); player.pitch = -0.04; player.speed = player.noise = 0;
-  if (!cart.parked) cart.x = player.x - Math.sin(player.yaw) * 1.45; cart.z = player.z - Math.cos(player.yaw) * 1.45; cart.dir = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw));
+  // A cart left at the entrance stays there; only a cart in hand comes out with you.
+  if (!cart.parked) { cart.x = player.x - Math.sin(player.yaw) * 1.45; cart.z = player.z - Math.cos(player.yaw) * 1.45; cart.dir = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw)); }
   updatePlayer(0);
 }
 function exitMaze(hadPda) {
   var others = mazeGates.map(function (_, k) { return k; }).filter(function (k) { return k !== mazeFrom; });
   var out = others[Math.floor(Math.random() * others.length)];
   closeMaze(); standAtGate(out);
+  // Where the cart is: at the entrance just used, at an earlier entrance, or right here if you came out there.
+  var cartAt = !cart.parked ? '' : cart.gate === out ? '카트를 두고 온 입구로 나왔습니다' : cart.gate === mazeFrom ? '카트는 들어간 입구에 있습니다' : '카트는 처음 두고 온 입구에 있습니다';
   if (hadPda && !pdaUsedToday) {
     pdaUsedToday = true;
     if (!assignment && !leftDesk && order && !order.done) {
@@ -1246,11 +1250,11 @@ function exitMaze(hadPda) {
       ORDER_SEC = elapsed + penalty + Math.max(95, Math.min(460, remaining));
       overCalled = false; overWait = 0; managerCooldown = Math.max(managerCooldown, 6);
       if (manager && manager.mode === 'chase') { manager.mode = 'search'; manager.age = 0; }
-      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다' + (cart.parked ? ' · 카트는 들어간 입구에' : ''), 3400);
+      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다' + (cartAt ? ' · ' + cartAt : ''), 3400);
       return;
     }
   }
-  hint(cart.parked ? '다른 야적장으로 나왔습니다 · 카트는 들어간 입구에 있습니다' : '다른 야적장으로 나왔습니다', 3000);
+  hint(cartAt ? '다른 야적장으로 나왔습니다 · ' + cartAt : '다른 야적장으로 나왔습니다', 3000);
 }
 function caughtInMaze() {
   closeMaze(); standAtGate(mazeFrom); mazeAccident = true; endRun('truck');
