@@ -4181,7 +4181,7 @@ function layoutStick() {
   }
 }
 function playable() {
-  return state === 'play' && $('opts').classList.contains('hide') &&
+  return state === 'play' && !paused &&
          !$('poster').classList.contains('on');
 }
 function turn(dyaw, dpitch) {
@@ -4266,8 +4266,9 @@ function bindInput() {
     turn(e.movementX * 0.0016, e.movementY * 0.0013);
   });
   window.addEventListener('keydown', function (e) {
+    if (paused) return;
     if (e.key === 'Tab') {
-      if (!playable() || paused || shipping || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
+      if (!playable() || shipping || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
           e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       e.preventDefault();
       if (!e.repeat) { pdaHolds.add('Tab'); syncPda(); }
@@ -4290,7 +4291,7 @@ function bindInput() {
   var pdaBtn = $('btnPda');
   if (finePointer) pdaBtn.querySelector('i').textContent = 'Tab 꾹';
   pdaBtn.addEventListener('pointerdown', function (e) {
-    if (!playable() || paused || shipping || e.button !== 0) return;
+    if (!playable() || shipping || e.button !== 0) return;
     e.stopPropagation(); pdaBtn.setPointerCapture(e.pointerId);
     pdaHolds.add(e.pointerId); syncPda();
   });
@@ -4312,7 +4313,6 @@ function bindInput() {
 }
 
 function bindOptions() {
-  var box = $('opts');
   function paint() {
     $('swF').classList.toggle('on', SET.follow);
     $('swX').classList.toggle('on', SET.invX);
@@ -4334,16 +4334,17 @@ function bindOptions() {
       : (SET.vol < 0.3 ? '작게' : (SET.vol > 0.85 ? '크게' : '보통'));
   }
   document.addEventListener('keydown', function (e) {
-    if (e.code === 'KeyP' || (e.code === 'Escape' && !locked)) { if (paused && box.classList.contains('hide')) setPaused(false); else if (!paused) setPaused(true); }
+    if (!e.repeat && (e.code === 'KeyP' || (e.code === 'Escape' && !locked))) setPaused(!paused);
   });
   $('pauseBtn').addEventListener('click', function (e) { e.stopPropagation(); setPaused(true); });
   $('pauseGo').addEventListener('click', function (e) { e.stopPropagation(); setPaused(false); });
   $('gear').addEventListener('click', function (e) {
-    if(state!=='play')return;
-    e.stopPropagation(); box.classList.remove('hide'); paint(); setPaused(true); $('pausePanel').hidden = true;
-    try { document.exitPointerLock && document.exitPointerLock(); } catch (_) {}
+    if (state !== 'play' || paused) return;
+    e.stopPropagation();
+    setPaused(true, 'settings');
+    paint();
   });
-  $('optClose').addEventListener('click', function () { box.classList.add('hide'); setPaused(false); });
+  $('optClose').addEventListener('click', function () { setPaused(false); });
   $('swF').addEventListener('click', function () { SET.follow = !SET.follow; paint(); saveSet(); });
   $('swX').addEventListener('click', function () { SET.invX = !SET.invX; paint(); saveSet(); });
   $('swY').addEventListener('click', function () { SET.invY = !SET.invY; paint(); saveSet(); });
@@ -5256,7 +5257,7 @@ function resetPads(){
   stickId=lookId=null;input.mx=input.mz=look.x=look.y=0;input.keys={};
   ['stickBase','lookBase'].forEach(function(id){$(id).style.opacity=.38;});
   ['stickKnob','lookKnob'].forEach(function(id){$(id).style.opacity=.46;});
-  $('poster').classList.remove('on');$('opts').classList.add('hide');
+  $('poster').classList.remove('on');
   resetPda();layoutStick();
 }
 function captureAssignment(){
@@ -5898,6 +5899,7 @@ function updateRobots(dt) {
 
 function resetRun() {
   paused = false; $('pausePanel').hidden = true;
+  $('opts').classList.add('hide');
   if(assignment)closeDesk();
   leftDesk=false;managerCooldown=0;cart.g.visible=true;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
   if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
@@ -5989,14 +5991,15 @@ function resetRun() {
   state = 'play';
 }
 
-function setPaused(on) {
+function setPaused(on, menu) {
   if (on && (state !== 'play' || paused)) return;
   if (!on && !paused) return;
   paused = on;
-  $('pausePanel').hidden = !on;
+  var settingsOpen = on && menu === 'settings';
+  $('pausePanel').hidden = !on || settingsOpen;
+  $('opts').classList.toggle('hide', !settingsOpen);
   if (on) {
     try { resetPads(); } catch (e) {}
-    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
     if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
   } else {
     clock.getDelta();
