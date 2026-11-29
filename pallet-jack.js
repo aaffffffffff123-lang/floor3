@@ -84,14 +84,11 @@ window.createFloorJacks = function (env, seeds) {
     if(!colors.has(color))colors.set(color,new T.MeshLambertMaterial({color}));
     const m=new T.Mesh(geo,colors.get(color));m.scale.set(w,h,d);m.position.set(x,y,z);parent.add(m);return m;
   }
-  const shirt=0x475968, vest=0xa9b34e, pants=0x343c45, shoe=0x332d27, skin=0xce9f7b, glove=0xd2c8ac;
+  const shirt=0x475968, pants=0x343c45, shoe=0x332d27, skin=0xce9f7b, glove=0xd2c8ac;
   const upper=new T.Group(); rider.add(upper);
   part(upper,round,shirt,0,1.45,-.12,.224,.13,.138);
-  part(upper,rod,vest,0,1.26,-.125,.236,.46,.153);
-  part(upper,rod,0xbcc2ab,0,1.20,-.125,.238,.047,.155);
-  part(upper,rod,0xbcc2ab,0,1.39,-.125,.238,.035,.155);
+  part(upper,rod,shirt,0,1.26,-.125,.221,.46,.143);
   for(const side of [-1,1]){
-    part(upper,unit,0x8c8948,side*.105,1.11,.023,.09,.083,.018);
     part(upper,round,skin,side*.128,1.68,-.095,.027,.047,.026);
     part(upper,unit,0x4e3d36,side*.055,1.702,.013,.034,.011,.012);
   }
