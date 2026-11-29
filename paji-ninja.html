@@ -1042,17 +1042,25 @@ function poseManagerWalk(m,distance,dt){
 const manager=makeSupervisor();
 
 // ---------------------------------------------------------------- layout
-// Tall screens run the row of boxes straight down the screen, wide screens straight across.
+// Everything stands square to the floor grid, like the walls and the painted lines. The camera looks
+// from a little to the right, so each carton shows a sliver of one side as well as its top and front.
 // Positions are given in screen-aligned floor coordinates: u to the right, v toward the camera.
 const LAYOUTS={
- tall:{off:V(1.65,6.75,6.7),base:V(.1,0,.25),lookY:.85,fitW:4.55,fitH:9.25,
-   line:{u:1.03,far:-3.05,lean:.245},cage:{u:-1.25,v:-1.75,turn:Math.PI/2},
-   tote:{u:-1.3,v:.65},pile:{u:1.5,v:3.3},dolly:{u:-1.4,v:3.6,from:[-4.8,3.6],turn:Math.PI/2},
-   knife:{u:.98,v:2.15},boss:[[-1.25,-5.55,1],[1.85,-4.0],[1.88,-3.0],[1.85,-2.0]]},
- wide:{off:V(2.95,6.75,6.7),base:V(0,0,.35),lookY:.78,fitW:9.75,fitH:5.05,
-   line:{v:.42,far:2.8},cage:{u:-.35,v:-1.95,turn:0},
-   tote:{u:3.55,v:1.15},pile:{u:-3.55,v:1.35},dolly:{u:-4.2,v:-.95,from:[-8.5,-.95],turn:Math.PI/2},
-   knife:{u:-2.25,v:1.32},boss:[[-1.25,-5.55,1],[4.3,-2.5],[4.35,-1.35],[4.35,-.25]]}
+ // Phones upright: the row runs up the screen, the cage stands on its left, the overflow pile on its right.
+ tall:{off:V(.841,6.75,6.849),base:V(.1,0,.25),lookY:.85,fitW:5.3,fitH:9.25,
+   dir:V(0,0,1),mid:[.42,-.25],cage:[-1.5,-2.9],cageYaw:Math.PI/2,cartOut:V(-1,0,0),
+   tote:[-1.3,.35],pile:[1.98,3.1],dolly:[-1.3,4.45],dollyIn:[-4.8,4.45],
+   boss:[[-1.25,-5.55,1],[2.05,-4.8],[2.08,-3.8],[2.05,-2.8]]},
+ // Near-square screens (an unfolded phone) and wide screens: the row runs across,
+ // the cage stands behind it, the pile at the entry end and the goods tote at the far end.
+ square:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:.9,fitW:8.7,fitH:6.6,
+   dir:V(-1,0,0),mid:[.45,.45],cage:[.2,-2.35],cageYaw:0,cartOut:V(1,0,0),
+   tote:[2.95,2.35],pile:[-3.55,2.25],dolly:[-3.85,-2.6],dollyIn:[-8.5,-2.6],
+   boss:[[-1.25,-5.55,1],[3.95,-3.2],[3.98,-2.2],[3.85,.7]]},
+ wide:{off:V(.841,6.75,6.849),base:V(0,0,.35),lookY:.85,fitW:9.9,fitH:6.5,
+   dir:V(-1,0,0),mid:[.55,.45],cage:[.3,-1.95],cageYaw:0,cartOut:V(1,0,0),
+   tote:[4.0,2.0],pile:[-3.6,2.05],dolly:[-4.0,-2.3],dollyIn:[-9.5,-2.3],
+   boss:[[-1.25,-5.55,1],[4.45,-2.9],[4.5,-1.9],[4.4,.5]]}
 };
 let L=null,layoutName='';
 function at(u,v,y=0){return V(L.base.x+L.R.x*u+L.F.x*v,y,L.base.z+L.R.z*u+L.F.z*v);}
@@ -1061,21 +1069,17 @@ function applyLayout(name){
  layoutName=name;L=LAYOUTS[name];
  const az=Math.atan2(L.off.x,L.off.z);L.az=az;
  L.R=V(Math.cos(az),0,-Math.sin(az));L.F=V(Math.sin(az),0,Math.cos(az));
- // On tall screens the row leans a little so each carton shows one side as well as its top.
- if(name==='tall'){L.lineDir=L.F.clone().multiplyScalar(Math.cos(L.line.lean)).addScaledVector(L.R,-Math.sin(L.line.lean));L.lineFar=at(L.line.u,L.line.far);}
- else {L.lineDir=L.R.clone().negate();L.lineFar=at(L.line.far,L.line.v);}
- L.lineYaw=yawOf(L.lineDir);
- const mid=L.lineFar.clone().addScaledVector(L.lineDir,LINE_LEN/2);
+ L.lineDir=L.dir.clone();L.perp=V(L.dir.z,0,-L.dir.x);L.lineYaw=yawOf(L.lineDir);
+ const mid=at(L.mid[0],L.mid[1]);L.lineMid=mid;
+ L.lineFar=mid.clone().addScaledVector(L.lineDir,-LINE_LEN/2);
  lineTable.position.set(mid.x,0,mid.z);lineTable.rotation.y=L.lineYaw;
  plateEnd.visible=cautionEnd.visible=name==='tall';plateSide.visible=cautionSide.visible=name!=='tall';
- cartBase.copy(at(L.cage.u,L.cage.v));cart.rotation.y=az+L.cage.turn;
- L.cartOut=name==='tall'?L.R.clone().negate():L.F.clone().negate();
- goodsTote.position.copy(at(L.tote.u,L.tote.v));goodsTote.rotation.y=az;
- pileBase.position.copy(at(L.pile.u,L.pile.v));pileBase.rotation.y=az;
- L.dollyPark=at(L.dolly.u,L.dolly.v);L.dollyFrom=at(L.dolly.from[0],L.dolly.from[1]);dolly.rotation.y=az+L.dolly.turn;
+ cartBase.copy(at(L.cage[0],L.cage[1]));cart.rotation.y=L.cageYaw;
+ goodsTote.position.copy(at(L.tote[0],L.tote[1]));goodsTote.rotation.y=0;
+ pileBase.position.copy(at(L.pile[0],L.pile[1]));pileBase.rotation.y=0;
+ L.dollyPark=at(L.dolly[0],L.dolly[1]);L.dollyFrom=at(L.dollyIn[0],L.dollyIn[1]);dolly.rotation.y=Math.PI/2;
  lineTable.updateMatrixWorld(true);L.knifePark=lineTable.localToWorld(V(tableHalf-.55,ROLLER_TOP-.06,-(LINE_W/2+.27)));
  L.bossPath=L.boss.map(p=>p[2]?V(p[0],0,p[1]):at(p[0],p[1]));
- L.lineMid=mid;
  for(const c of pile)c.settle=true;
  if(manager.g.visible){manager.g.position.copy(L.bossPath[Math.min(boss.at,L.bossPath.length-1)]);}
 }
@@ -1212,6 +1216,7 @@ function burst(c){
  redrawUntil=performance.now()+1600;
 }
 function cartOffsetYaw(){return 0;}
+function sheetLocal(n,c,yaw){const k=(c.h+c.d*.45)*.5;return cartLocal(n,c).add(V(Math.sin(yaw)*k,0,Math.cos(yaw)*k));}
 function cartLocal(n,c){
  // Flattened sheets stack on the deck of the cage, a little off square.
  const packet=n%3-1;
@@ -1221,7 +1226,7 @@ function animateFlight(f){
  const c=f.c,t=clamp((tickTime-f.start)/f.duration);
  if(f.mode==='good'){
    cart.updateMatrixWorld(true);
-   const local=cartLocal(f.index,c),dest=cart.localToWorld(local.clone());
+   const dest=cart.localToWorld(sheetLocal(f.index,c,f.local));
    const pop=clamp(t/.13),open=t<.13?backOut(pop)*1.08:1;
    foldBox(c,smooth((t-.12)/.24),open);
    const lay=smooth((t-.18)/.25),move=smooth((t-.34)/.5);
@@ -1235,9 +1240,10 @@ function animateFlight(f){
    c.root.position.lerpVectors(f.origin,dest,e);c.root.position.y+=Math.sin(Math.PI*t)*.55;
    c.root.rotation.set(.05*Math.sin(t*Math.PI),mix(L.lineYaw+c.jit,pileYaw(pile.indexOf(c)),e),.25*Math.sin(t*Math.PI),'YXZ');
  }else if(f.mode==='push'){
-   const e=t*t*(3-2*t)*.6+t*.4;c.root.position.copy(f.origin).addScaledVector(f.dir,2.6*e);
-   const off=Math.max(0,2.6*e-.9);c.root.position.y=f.origin.y-Math.min(f.origin.y,off*off*1.3);
+   const e=t*t*(3-2*t)*.6+t*.4,reach=f.reach||2.6;c.root.position.copy(f.origin).addScaledVector(f.dir,reach*e);
+   const off=Math.max(0,reach*e-.9);c.root.position.y=f.origin.y-Math.min(f.origin.y,off*off*1.3);
    c.root.rotation.set(f.dir.z*off*.5,f.yaw+e*.4,-f.dir.x*off*.5,'YXZ');
+   c.root.scale.setScalar(Math.max(.001,1-smooth((t-.7)/.3)));
  }else if(f.mode==='crush'){
    const dest=pileHome(pile.indexOf(c)),e=smooth(t);
    c.root.position.lerpVectors(f.origin,dest,e);c.root.position.y+=Math.sin(Math.PI*t)*.7;
@@ -1247,7 +1253,7 @@ function animateFlight(f){
  if(f.mode==='good'){
    c.body.scale.set(1,1,1);c.body.remove(c.marks);for(const s of c.seams){s.slices.dispose?.();s.lips.dispose?.();}
    delete c.root.userData.paintLayer;delete c.root.userData.lineBox;
-   sheets.attach(c.root);c.root.position.copy(cartLocal(f.index,c));c.root.rotation.set(-Math.PI/2,f.local,0,'YXZ');
+   sheets.attach(c.root);c.root.position.copy(sheetLocal(f.index,c,f.local));c.root.rotation.set(-Math.PI/2,f.local,0,'YXZ');
    decked.push(c);loaded=Math.min(TARGET,loaded+1);$('loaded').textContent=String(loaded).padStart(2,'0');
    kick=Math.max(kick,.75+.38*(Math.min(4,f.chain)-1));
    audio.land(f.chain);
@@ -1267,15 +1273,32 @@ function pileHome(i){
  let y=.022;for(let k=0;k<i;k++)y+=(pile[k]?pile[k].h:.7)+.012;
  return pileBase.position.clone().addScaledVector(L.R,(i%2?.07:-.06)+i*.025).addScaledVector(L.F,i%2?-.08:.06).setY(y);
 }
-function pileYaw(i){return L.az-Math.PI/2+[-.1,.13,-.07,.16,-.04][i%5];}
+function pileYaw(i){return -Math.PI/2+[-.1,.13,-.07,.16,-.04][i%5];}
 
 // ---------------------------------------------------------------- goods
+// Floor taken by furniture, as world rectangles. Goods that pop out and pushed styrofoam keep clear of it.
+function floorBlocks(){
+ const out=[],rect=(p,hx,hz)=>out.push({x0:p.x-hx,x1:p.x+hx,z0:p.z-hz,z1:p.z+hz});
+ const across=Math.abs(Math.sin(cart.rotation.y))>.5;
+ rect(cartBase,(across?cartD:cartW)/2+.05,(across?cartW:cartD)/2+.05);
+ rect(goodsTote.position,.5,.36);
+ if(pile.length)rect(pileBase.position,.68,1.18);
+ if(dolly.visible)rect(dolly.position,.62,1.06);
+ return out;
+}
+function floorClear(p,r){return floorBlocks().every(b=>p.x<b.x0-r||p.x>b.x1+r||p.z<b.z0-r||p.z>b.z1+r);}
 function spawnItem(c){
  const g=makeGoods(c.item),from=c.root.position.clone().add(V(0,c.h+.1,0));
- const side=(c.serial%2?1:-1)*(LINE_W/2+.85);
- const to=from.clone().addScaledVector(layoutName==='tall'?L.R:L.F,side).addScaledVector(L.lineDir,(Math.random()-.5)*.8).setY(.02);
+ const base=from.clone().addScaledVector(L.lineDir,(Math.random()-.5)*.8).setY(.02),first=c.serial%2?1:-1;
+ // Toss to one side of the row, or to the other side when the cage, the pile or the tote stands there.
+ let to=null;
+ for(const reach of [LINE_W/2+.85,LINE_W/2+.55])for(const s of [first,-first]){
+   const p=base.clone().addScaledVector(L.perp,s*reach);
+   if(!to&&floorClear(p,.22))to=p;
+ }
+ if(!to)to=base.clone().addScaledVector(L.perp,first*(LINE_W/2+.55));
  g.position.copy(from);
- items.push({g,from,to,t0:tickTime,life:Math.max(1.05,1.45-.05*level()),state:'air',spin:(Math.random()-.5)*7});
+ items.push({g,type:c.item,from,to,t0:tickTime,life:Math.max(1.05,1.45-.05*level()),state:'air',spin:(Math.random()-.5)*7});
  if(!seen.item){seen.item=true;flashHelp('튀어나온 상품은 떨어지기 전에 눌러서 회수함에 넣으세요',3.0);}
 }
 function itemPos(it,t){
@@ -1283,6 +1306,7 @@ function itemPos(it,t){
  const p=it.from.clone().lerp(it.to,t);p.y=mix(it.from.y,it.to.y,t)+Math.sin(Math.PI*t)*1.55;return p;
 }
 function updateItems(){
+ settleTote();
  for(let i=items.length-1;i>=0;i--){
    const it=items[i],age=tickTime-it.t0;
    if(it.state==='air'){
@@ -1292,21 +1316,83 @@ function updateItems(){
      const t=clamp(age/.5);it.g.scale.setScalar(1-t*.9);it.g.position.y=it.from.y+Math.abs(Math.sin(t*Math.PI*2))*.08*(1-t);
      if(t>=1){scene.remove(it.g);items.splice(i,1);}
    }else if(it.state==='saved'){
-     const t=clamp(age/.46);it.g.position.lerpVectors(it.from,it.to,smooth(t));it.g.position.y+=Math.sin(t*Math.PI)*.75;it.g.rotation.x+=.18;
-     if(t>=1){items.splice(i,1);scene.remove(it.g);goodsTote.add(it.g);it.g.rotation.set(0,(savedStock%4)*.7,Math.PI/2);it.g.scale.setScalar(.8);it.g.position.copy(it.local);
-       toteGoods.push(it.g);if(toteGoods.length>9)goodsTote.remove(toteGoods.shift());savedStock++;audio.clip('tote',.75,1.15);updateStock();}
+     // The resting place is read every frame, so a re-stacked tote or a turned phone still catches it.
+     const t=clamp(age/.46);goodsTote.updateMatrixWorld(true);goodsTote.localToWorld(it.to.copy(it.rec.home));
+     it.g.position.lerpVectors(it.from,it.to,smooth(t));it.g.position.y+=Math.sin(t*Math.PI)*.75;
+     if(t<.5)it.g.rotation.x+=.18;else it.g.quaternion.slerp(it.rec.q,smooth((t-.5)/.5));
+     it.g.scale.setScalar(mix(1,TOTE_SCALE,smooth(t)));
+     if(t>=1){items.splice(i,1);toteLand(it);savedStock++;audio.clip('tote',.75,1.15);updateStock();}
    }
  }
 }
-const toteGoods=[];
-function totePlace(){const k=toteGoods.length%9;return V(((k%3)-1)*.25,.11+Math.floor(k/3)*.07,(Math.floor(k/3)%2)?.12:-.12);}
+// Goods are measured in their resting turn and stacked in four piles inside the tote walls
+// (inner faces at x ±.43, z ±.29, floor at y .06), so nothing pokes through the plastic.
+const TOTE_X=.42,TOTE_Z=.28,TOTE_FLOOR=.064,TOTE_SCALE=.8,TOTE_MAX=12;
+const TOTE_CELLS=[[-.214,-.14],[.214,.14],[.214,-.14],[-.214,.14]];
+const toteGoods=[],toteBox=new THREE.Box3(),toteEuler=new THREE.Euler();
+let toteClock=0;
+function toteRecord(g,type,n){
+ // Bottles and milk cartons lie along the long side, snack packs lie flat, cans and cups stand.
+ const jit=((n*7)%5-2)*.05;
+ if(type===0||type===3)toteEuler.set(0,(n%2?Math.PI:0)+jit,Math.PI/2,'XYZ');
+ else if(type===1)toteEuler.set(-Math.PI/2,(n%2?Math.PI:0)+jit,0,'YXZ');
+ else toteEuler.set(0,n*1.3,0,'XYZ');
+ const q=new THREE.Quaternion().setFromEuler(toteEuler);
+ const parent=g.parent,p=g.position.clone(),r=g.quaternion.clone(),s=g.scale.clone();
+ if(parent)parent.remove(g);
+ g.position.set(0,0,0);g.quaternion.copy(q);g.scale.setScalar(TOTE_SCALE);g.updateMatrixWorld(true);
+ toteBox.setFromObject(g);
+ const rec={g,q,size:toteBox.getSize(V()),off:toteBox.getCenter(V()),cell:0,home:V()};
+ g.position.copy(p);g.quaternion.copy(r);g.scale.copy(s);if(parent)parent.add(g);g.updateMatrixWorld(true);
+ return rec;
+}
+function toteRecords(){return toteGoods.concat(items.filter(it=>it.state==='saved'&&it.rec).map(it=>it.rec));}
+function toteLayout(list=toteRecords()){
+ const h=[0,0,0,0];
+ for(const t of list){
+   const c=TOTE_CELLS[t.cell];
+   const x=clamp(c[0],-TOTE_X+t.size.x/2,TOTE_X-t.size.x/2),z=clamp(c[1],-TOTE_Z+t.size.z/2,TOTE_Z-t.size.z/2);
+   t.home.set(x-t.off.x,TOTE_FLOOR+h[t.cell]+t.size.y/2-t.off.y,z-t.off.z);
+   h[t.cell]+=t.size.y+.006;
+ }
+ return h;
+}
+function lowestPile(h){let cell=0;for(let k=1;k<4;k++)if(h[k]<h[cell]-.001)cell=k;return cell;}
+function toteReserve(it){
+ const list=toteRecords(),cell=lowestPile(toteLayout(list));
+ it.rec=toteRecord(it.g,it.type,savedStock+list.length);it.rec.cell=cell;
+ list.push(it.rec);toteLayout(list);it.to=V();
+}
+function toteLand(it){
+ const t=it.rec;scene.remove(it.g);goodsTote.add(it.g);delete it.g.userData.paintLayer;
+ it.g.quaternion.copy(t.q);it.g.scale.setScalar(TOTE_SCALE);it.g.position.copy(t.home);
+ toteGoods.push(t);
+ // A full tote keeps its newest goods. The oldest sit at the bottom, so the piles just settle.
+ if(toteGoods.length>TOTE_MAX){const old=toteGoods.shift();goodsTote.remove(old.g);}
+ toteLayout();redrawUntil=Math.max(redrawUntil,performance.now()+700);
+}
+function settleTote(){
+ const step=clamp(tickTime-toteClock,0,.075),k=1-Math.exp(-step*14);toteClock=tickTime;
+ for(const t of toteGoods)if(t.g.position.distanceToSquared(t.home)>1e-8)t.g.position.lerp(t.home,k);
+}
+function emptyTote(){for(const t of toteGoods)t.g.parent&&t.g.parent.remove(t.g);toteGoods.length=0;}
+function fillTote(n){
+ // A desk restored from the floor shows as many saved goods as the counter says, up to a full tote.
+ emptyTote();
+ for(let i=0;i<Math.min(n,TOTE_MAX);i++){
+   const type=(i*3+n)%5,g=makeGoods(type),t=toteRecord(g,type,i);
+   t.cell=lowestPile(toteLayout(toteGoods));
+   scene.remove(g);goodsTote.add(g);delete g.userData.paintLayer;g.quaternion.copy(t.q);g.scale.setScalar(TOTE_SCALE);
+   toteGoods.push(t);toteLayout(toteGoods);g.position.copy(t.home);
+ }
+}
 function updateStock(){$('stock').textContent=String(savedStock);$('stockMeter').hidden=!savedStock&&!lostStock;}
 function grabItem(p){
  for(const it of items){
    if(it.state!=='air')continue;
    const s=screenOfWorld(it.g.position.clone().add(V(0,.15,0)));
    if(Math.hypot(s.x-p.x,s.y-p.y)<Math.max(46,Math.min(width,height)*.075)){
-     it.state='saved';it.t0=tickTime;it.from=it.g.position.clone();it.local=totePlace();goodsTote.updateMatrixWorld(true);it.to=goodsTote.localToWorld(it.local.clone());
+     toteReserve(it);it.state='saved';it.t0=tickTime;it.from=it.g.position.clone();
      audio.clip('swish',.4,1.5);buzz(10);return true;
    }
  }
@@ -1452,13 +1538,33 @@ function styroCut(c,p){
  flights.push({c,mode:'crush',start:tickTime,duration:.6,origin:c.root.position.clone(),yaw:c.root.rotation.y});
  updateMiss(+1);
 }
+// How far a box pushed off the row can slide before its edge would meet the cage, the pile, the tote or the dolly.
+function slideRoom(c,dir){
+ let room=2.6;const lead=c.d/2+.06,side=c.w/2;
+ for(const k of [-1,0,1]){
+   const o=c.root.position.clone().addScaledVector(L.lineDir,k*side*.9);
+   for(const b of floorBlocks()){
+     const x0=b.x0-lead,x1=b.x1+lead,z0=b.z0-lead,z1=b.z1+lead;
+     let t0=0,t1=room;
+     for(const [p,d,lo,hi] of [[o.x,dir.x,x0,x1],[o.z,dir.z,z0,z1]]){
+       if(Math.abs(d)<1e-6){if(p<lo||p>hi){t0=Infinity;break;}continue;}
+       let a=(lo-p)/d,bb=(hi-p)/d;if(a>bb)[a,bb]=[bb,a];t0=Math.max(t0,a);t1=Math.min(t1,bb);
+     }
+     if(t0<=t1&&t0<room)room=t0;
+   }
+ }
+ return room;
+}
 function pushStyro(c,a,b){
- const wa=deskPoint(a),wb=deskPoint(b);let dir=wa&&wb?wb.sub(wa):(layoutName==='tall'?L.R:L.F).clone();dir.y=0;
+ const wa=deskPoint(a),wb=deskPoint(b);let dir=wa&&wb?wb.sub(wa):L.perp.clone();dir.y=0;
  dir.addScaledVector(L.lineDir,-dir.dot(L.lineDir));
- if(dir.lengthSq()<1e-6)dir.copy(layoutName==='tall'?L.R:L.F);dir.normalize();
+ if(dir.lengthSq()<1e-6)dir.copy(L.perp);dir.normalize();
+ // Shove it the way the stroke went, unless the cage or the pile stands right there; then the other way.
+ let reach=slideRoom(c,dir);
+ if(reach<1.6){const back=dir.clone().negate(),other=slideRoom(c,back);if(other>reach){dir=back;reach=other;}}
  const i=line.indexOf(c);if(i>=0)line.splice(i,1);packTargets();
  c.state='flying';styroCleared++;
- flights.push({c,mode:'push',start:tickTime,duration:.62,origin:c.root.position.clone(),yaw:c.root.rotation.y,dir});
+ flights.push({c,mode:'push',start:tickTime,duration:.62,origin:c.root.position.clone(),yaw:c.root.rotation.y,dir,reach:Math.max(1.05,reach)});
  audio.clip('swish',.6,1.05);buzz(10);
 }
 function placeKnife(p,prev){
@@ -1684,12 +1790,12 @@ function restoreDesk(s){
     !Array.isArray(s.pile)||s.pile.length>=LIMIT||!s.pile.every(b=>okBox(b)&&(b[3]===0||b[3]===1))||
     !Array.isArray(s.rush)||s.rush.length!==3||!(s.rush[0]===0||s.rush[0]===1)||!num(s.rush[1],0,10)||!num(s.rush[2],0,2))return false;
  seedBase=s.seed>>>0;roll=s.roll;rollsDone=s.rollsDone;savedStock=s.saved;lostStock=s.lost;styroCleared=s.styro;musicOrigin=s.music;BEAT=60/tempo();
- clearDesk();
+ clearDesk();fillTote(savedStock);
  tickTime=s.time;rollStartT=s.start;rollChain=s.chain;issued=s.issued;
  for(const [n,r] of s.decked){
    const c=createCarton(n,!!r);c.body.remove(c.marks);foldBox(c,1,1);
    delete c.root.userData.paintLayer;delete c.root.userData.lineBox;
-   sheets.add(c.root);c.root.position.copy(cartLocal(decked.length,c));c.root.rotation.set(-Math.PI/2,decked.length%2?.02:-.02,0,'YXZ');
+   const yaw=decked.length%2?.02:-.02;sheets.add(c.root);c.root.position.copy(sheetLocal(decked.length,c,yaw));c.root.rotation.set(-Math.PI/2,yaw,0,'YXZ');
    batch(c.body);decked.push(c);
  }
  loaded=decked.length;$('loaded').textContent=String(loaded).padStart(2,'0');
@@ -1792,7 +1898,7 @@ function restart(){
  clearDesk();
  for(const c of decked)disposeBox(c);decked.length=0;
  for(let i=flights.length-1;i>=0;i--){disposeBox(flights[i].c);flights.splice(i,1);}
- for(const g of toteGoods)goodsTote.remove(g);toteGoods.length=0;
+ emptyTote();
  loaded=issued=0;tickTime=0;kick=0;
  roll=1;rollsDone=0;savedStock=lostStock=styroCleared=0;musicOrigin=0;cartOffset=0;seedBase=(Math.random()*4294967295)>>>0;BEAT=60/tempo();
  $('loaded').textContent='00';updateStock();round='ready';nextFeedAt=Infinity;away=false;
@@ -1818,7 +1924,7 @@ addEventListener('keydown',e=>{if(e.code==='KeyP'||e.code==='Escape')setPaused(!
 // ---------------------------------------------------------------- frame
 function resize(){
  width=Math.max(1,innerWidth);height=Math.max(1,innerHeight);
- const name=width/height<1?'tall':'wide';
+ const aspect=width/height,name=aspect<.8?'tall':aspect<1.25?'square':'wide';
  if(name!==layoutName)applyLayout(name);
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));renderer.setSize(width,height,false);
  const dpr=Math.min(devicePixelRatio||1,2);fxCanvas.width=Math.round(width*dpr);fxCanvas.height=Math.round(height*dpr);brush?.setTransform(dpr,0,0,dpr,0,0);
