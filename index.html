@@ -529,6 +529,8 @@ var CROSS_Z = [-76, -37, 0, 37, 76];
 var RACK_HW = 1.35, RACK_H = 5.2, BAY = 2.9;
 var EYE = 1.62, PLAYER_R = 0.36;
 var WALK = 2.15, RUN = 3.6, CART_MUL = 0.76;
+var CART_GRAB_RADIUS = 1.7;
+var RECOVERY_SEC_PER_METRE = 1.15 / WALK, RECOVERY_TURN_SEC = 3;
 var ORDER_SEC = 150;   // 일차마다 conf()에서 다시 잡습니다
 
 var scene, camera, renderer, clock;
@@ -575,7 +577,7 @@ function updateLamps() {
   }
 }
 var player = { x: 0, z: -78, yaw: Math.PI, pitch: -0.06, speed: 0, noise: 0 };
-var cart = { x: 0, z: -80, dir: Math.PI, g: null };
+var cart = { x: 0, z: -80, dir: Math.PI, g: null, recovery: null };
 var trucks = [], spotters = [], manager = null;
 var order = null, dropZone = null, rail = null, labelPool = [];
 var AGGR = 1;   // 일차가 오르면 지게차가 사나워집니다
@@ -1240,14 +1242,24 @@ function exitMaze(hadPda) {
   var others = mazeGates.map(function (_, k) { return k; }).filter(function (k) { return k !== mazeFrom; });
   var out = others[Math.floor(Math.random() * others.length)];
   closeMaze(); standAtGate(out);
+  var distance = cart.parked ? Math.hypot(cart.x - player.x, cart.z - player.z) : 0;
+  var walkSec = Math.min(150, Math.round(Math.max(0, distance - CART_GRAB_RADIUS) * RECOVERY_SEC_PER_METRE));
+  if (cart.recovery) {
+    // A shortcut may shorten the outstanding walk. Another exit never increases the allowance.
+    cart.recovery.left = Math.min(cart.recovery.left, walkSec);
+    cart.recovery.nearest = Math.min(cart.recovery.nearest, distance);
+    if (!cart.recovery.left) cart.recovery = null;
+  }
   // Where the cart is: at the entrance just used, at an earlier entrance, or right here if you came out there.
   var cartAt = !cart.parked ? '' : cart.gate === out ? '카트를 두고 온 입구로 나왔습니다' : cart.gate === mazeFrom ? '카트는 들어간 입구에 있습니다' : '카트는 처음 두고 온 입구에 있습니다';
   if (hadPda && !pdaUsedToday) {
     pdaUsedToday = true;
     if (!assignment && !leftDesk && order && !order.done) {
       var pending = order.items.slice(order.cur).filter(function (it) { return !it.done; });
-      var remaining = routeSec(pending, player.x, conf(DAY), player.z, dropZone ? dropZone.x : player.x);
+      var start = cart.parked ? cart : player;
+      var remaining = routeSec(pending, start.x, conf(DAY), start.z, dropZone ? dropZone.x : start.x);
       ORDER_SEC = elapsed + penalty + Math.max(95, Math.min(460, remaining));
+      cart.recovery = walkSec ? { left: walkSec, nearest: distance, turnCredit: RECOVERY_TURN_SEC } : null;
       overCalled = false; overWait = 0; managerCooldown = Math.max(managerCooldown, 6);
       if (manager && manager.mode === 'chase') { manager.mode = 'search'; manager.age = 0; }
       hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다' + (cartAt ? ' · ' + cartAt : ''), 3400);
@@ -4688,6 +4700,23 @@ function nearRack() {
   return false;
 }
 
+// Cover real walking time. New ground toward the cart also pays for short turns around obstacles.
+function creditCartWalk(oldX, oldZ, speed, dt) {
+  var recovery = cart.recovery;
+  var before = Math.max(CART_GRAB_RADIUS, Math.hypot(cart.x - oldX, cart.z - oldZ));
+  var after = Math.max(CART_GRAB_RADIUS, Math.hypot(cart.x - player.x, cart.z - player.z));
+  var nearest = Math.min(recovery.nearest, before); // A closer maze exit or dismount earns no walking credit.
+  var gained = Math.max(0, nearest - after);
+  recovery.nearest = Math.min(nearest, after);
+  recovery.turnCredit = Math.min(RECOVERY_TURN_SEC, recovery.turnCredit + gained * RECOVERY_SEC_PER_METRE);
+  var walked = Math.hypot(player.x - oldX, player.z - oldZ);
+  var covered = Math.min(recovery.left, recovery.turnCredit, dt, walked / speed);
+  ORDER_SEC += covered;
+  recovery.left -= covered;
+  recovery.turnCredit -= covered;
+  if (recovery.left <= 0) cart.recovery = null;
+}
+
 function updatePlayer(dt) {
   // 오른쪽 조이스틱 = 시야
   if (lookId !== null) {
@@ -4716,7 +4745,9 @@ function updatePlayer(dt) {
     var s = Math.sin(player.yaw), c = Math.cos(player.yaw);
     var dx = (-s) * (-mz) + c * mx, dz = (-c) * (-mz) + (-s) * mx;
     var n = Math.hypot(dx, dz) || 1;
+    var oldX = player.x, oldZ = player.z;
     movePlayer(dx / n * sp * dt, dz / n * sp * dt);
+    if (cart.recovery && cart.parked && !assignment && !leftDesk) creditCartWalk(oldX, oldZ, sp, dt);
     player.speed = sp;
     player.noise = Math.max(player.noise, sp > 2.4 ? 1 : 0.45);
     if(cart.g.visible&&!cart.parked)Snd.wheel();
@@ -4734,7 +4765,10 @@ function updatePlayer(dt) {
   if(!cart.g.visible)return;
   if(cart.parked){
     // Walk back to where it was left and take hold of it again.
-    if(Math.hypot(cart.x-player.x,cart.z-player.z)<1.7&&!assignment){cart.parked=false;$('yardGuide').hidden=true;hint('카트를 다시 잡았습니다',1600);}
+    if(Math.hypot(cart.x-player.x,cart.z-player.z)<CART_GRAB_RADIUS&&!assignment){
+      cart.parked=false;cart.recovery=null;
+      $('yardGuide').hidden=true;hint('카트를 다시 잡았습니다',1600);
+    }
     return;
   }
   // 카트는 앞에서 밀고 갑니다
@@ -5192,6 +5226,7 @@ function resetPads(){
   $('pda').classList.remove('up');document.body.classList.remove('pdaup');layoutStick();
 }
 function captureAssignment(){
+  cart.recovery=null;
   assignment={home:{x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,cx:cart.x,cz:cart.z,dir:cart.dir},
     outside:false,ready:false,lastPulse:0,loaded:0,missed:0,snapshot:null};
 }
@@ -5224,6 +5259,7 @@ function updateCartGuide(){
   $('yardGuide').hidden=false;
   $('yardBearing').style.transform='rotate('+(Math.atan2(dx,-dz)+player.yaw)+'rad)';
   var label='두고 온 카트 '+Math.round(Math.hypot(dx,dz))+'m';
+  if(cart.recovery)label+=' · 도보 회수 여유 '+Math.ceil(cart.recovery.left)+'초';
   if($('yardText').textContent!==label)$('yardText').textContent=label;
 }
 function stepOutside(){
@@ -5829,7 +5865,7 @@ function updateRobots(dt) {
 function resetRun() {
   paused = false; $('pausePanel').hidden = true;
   if(assignment)closeDesk();
-  leftDesk=false;managerCooldown=0;cart.g.visible=true;cart.parked=false;pdaUsedToday=false;
+  leftDesk=false;managerCooldown=0;cart.g.visible=true;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
   if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;
