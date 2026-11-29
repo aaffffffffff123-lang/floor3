@@ -323,6 +323,12 @@ input[type=range]{width:140px}
 #dispatchLine{position:fixed;bottom:19%;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:.6em 1em;background:#101212e8;border-left:3px solid #dcb36e;color:#fff;font:bold clamp(17px,3vw,25px)/1.45 'Gothic A1',sans-serif;text-align:center}
 #yardGuide{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);align-items:center;gap:8px;white-space:nowrap;background:#161b19da;border-bottom:2px solid #c4a163;padding:5px 9px;font:13px 'Nanum Gothic Coding',monospace;color:#f4e7cb}
 #yardGuide:not([hidden]){display:flex}#yardBearing{display:inline-block;font:700 19px/1 sans-serif;color:#f0c374}
+#jackActions{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:7px;pointer-events:none}
+#jackActions[hidden],#jackActions button[hidden],body.pdaup #jackActions{display:none}
+#jackActions button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:84px;min-height:46px;padding:7px 12px;white-space:nowrap;background:#28271eed;border:1px solid #b29d62;border-radius:7px;color:#ffdda1;font:700 14px sans-serif;pointer-events:auto;touch-action:manipulation}
+#jackActions button:active{background:#635435}
+#jackActions kbd{font:11px monospace;border:1px solid #81745d;border-radius:3px;padding:2px 4px}
+@media(pointer:coarse){#jackActions kbd{display:none}}
 #pajiShift[hidden]{display:none}
 #pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
 #mazeFrame{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#000}
@@ -345,7 +351,7 @@ input[type=range]{width:140px}
   </div>
 
   <div id="pda">
-    <div id="pdaHead"><span>피킹 리스트</span><span id="pdaNo">—</span></div>
+    <div id="pdaHead"><span id="pdaTitle">피킹 리스트</span><span id="pdaNo">—</span></div>
     <div id="pdaBody">
       <div id="pdaList"></div>
       <div id="pdaHint">—</div>
@@ -369,6 +375,10 @@ input[type=range]{width:140px}
   <button class="rb" id="btnRead">읽기</button>
   <button class="rb" id="btnRide">탑승</button>
   <button class="rb" id="btnPda" aria-keyshortcuts="Tab">PDA<br><i>누르고<br>있기</i></button>
+  <div id="jackActions" hidden>
+    <button id="jackWork" type="button"><span></span><kbd>E</kbd></button>
+    <button id="jackRide" type="button"><span></span><kbd>R</kbd></button>
+  </div>
   <button id="gear" aria-label="설정">⚙</button>
   <button id="pauseBtn" aria-label="일시정지"><i></i><i></i></button>
 </div>
@@ -501,6 +511,8 @@ input[type=range]{width:140px}
 <div id="loading">창고 불 켜는 중…</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="pallet-jack.js"></script>
+<script src="jack-recovery.js"></script>
 <script>
 (function () {
 'use strict';
@@ -582,6 +594,9 @@ var cart = { x: 0, z: -80, dir: Math.PI, g: null, recovery: null };
 var trucks = [], spotters = [], manager = null;
 var order = null, dropZone = null, rail = null, labelPool = [];
 var AGGR = 1;   // 일차가 오르면 지게차가 사나워집니다
+var jackFleet, jackShift, jackSeeds = [];
+var firstShift = location.hash.indexOf('#paji-')===0 ? 'picking' :
+  (new URLSearchParams(location.search).get('shift')==='jack-recovery' ? 'recovery' : null);
 var shipping = false;
 var overCalled = false, overWait = 0;
 var paused = false;
@@ -1252,7 +1267,7 @@ function exitMaze(hadPda) {
     if (!cart.recovery.left) cart.recovery = null;
   }
   // Where the cart is: at the entrance just used, at an earlier entrance, or right here if you came out there.
-  var cartAt = !cart.parked ? '' : cart.gate === out ? '카트를 두고 온 입구로 나왔습니다' : cart.gate === mazeFrom ? '카트는 들어간 입구에 있습니다' : '카트는 처음 두고 온 입구에 있습니다';
+  var cartAt = !cart.parked ? '' : cart.gate == null ? '카트는 장비를 잡았던 자리에 있습니다' : cart.gate === out ? '카트를 두고 온 입구로 나왔습니다' : cart.gate === mazeFrom ? '카트는 들어간 입구에 있습니다' : '카트는 처음 두고 온 입구에 있습니다';
   if (hadPda && !pdaUsedToday) {
     pdaUsedToday = true;
     if (!assignment && !leftDesk && order && !order.done) {
@@ -1474,33 +1489,6 @@ function filmLumpGeometry(seed) {
   g.computeVertexNormals(); g.translate(0, .07, 0);
   return g;
 }
-// Orange hand pallet jack with a drop-loop handle. Forks point along +z.
-function handJackGeometry() {
-  var L = [], orange = 0xe2701b, dark = 0x23262a, steel = 0xb9bfc4, grip = 0x1b1b1b;
-  [-.19, .19].forEach(function (x) {
-    boxPart(L, .16, .055, 1.12, x, .085, .2, orange);               // fork top
-    boxPart(L, .022, .05, 1.1, x - .07, .06, .2, orange); boxPart(L, .022, .05, 1.1, x + .07, .06, .2, orange);
-    boxPart(L, .14, .03, .12, x, .07, .79, orange, -.35);            // chamfered tip
-    wheelPart(L, x, .036, .64, .034, .1, dark, steel);              // load roller
-    boxPart(L, .03, .05, .5, x, .045, .42, steel, .12);             // push rod
-  });
-  boxPart(L, .54, .12, .17, 0, .12, -.42, orange);                  // back plate
-  L.push([new THREE.CylinderGeometry(.085, .095, .3, 14), partMatrix(0, .33, -.5), orange]);   // pump body
-  L.push([new THREE.CylinderGeometry(.1, .1, .04, 14), partMatrix(0, .49, -.5), orange]);
-  L.push([new THREE.CylinderGeometry(.03, .03, .1, 10), partMatrix(0, .56, -.5), steel]);       // ram
-  boxPart(L, .22, .1, .14, 0, .18, -.56, dark);                    // steering yoke
-  wheelPart(L, -.075, .09, -.56, .09, .05, dark, steel); wheelPart(L, .075, .09, -.56, .09, .05, dark, steel);
-  // handle: shaft leaning back, then the teardrop loop facing the operator
-  var tilt = .32, pivot = [0, .6, -.5], len = .84;
-  var top = [0, pivot[1] + Math.cos(tilt) * len, pivot[2] - Math.sin(tilt) * len];
-  boxPart(L, .07, .08, .08, 0, .6, -.5, orange);
-  tubePart(L, pivot, top, .022, orange, 10);
-  var ring = new THREE.TorusGeometry(.11, .019, 8, 22); ring.scale(1, 1.32, 1);
-  var loopAt = [0, top[1] + Math.cos(tilt) * .135, top[2] - Math.sin(tilt) * .135];
-  L.push([ring, partMatrix(loopAt[0], loopAt[1], loopAt[2], -tilt, 0, 0), grip]);
-  boxPart(L, .03, .05, .03, .06, top[1] - .02, top[2] + .01, steel, -tilt);   // release lever
-  return mergeParts(L);
-}
 // Blue roll cage: back panel, two hinged end gates, red urethane casters.
 // open: 0 = gates closed, 1 = both gates swung out.
 function rollCageGeometry(open) {
@@ -1578,7 +1566,7 @@ function buildWild() {
   var rnd = 1234567;
   function R() { rnd = (rnd * 1103515245 + 12345) & 0x7fffffff; return rnd / 0x7fffffff; }
   var looks = wildTextures();
-  var cartons = [], tall = [], short = [], bundles = [], sheets = [], cagesShut = [], cagesOpen = [], jacks = [];
+  var cartons = [], tall = [], short = [], bundles = [], sheets = [], cagesShut = [], cagesOpen = [];
 
   function onPallet(x, z, yaw, baseY) {
     // A full load wrapped in film, or a few loose cartons.
@@ -1660,19 +1648,17 @@ function buildWild() {
   for (var j = 0; j < 34; j++) {
     var jx = (R() * 2 - 1) * 216, jz = (R() * 2 - 1) * 210;
     if (!inWild(jx, jz)) { j--; continue; }
-    jacks.push({ x: jx, y: 0, z: jz, ry: R() * 6.28 });
-    addBox(jx - 0.5, jz - 0.5, jx + 0.5, jz + 0.5, true);
+    jackSeeds.push({x:jx, z:jz, ry:R()*6.28});
   }
 
-  var g4 = loadGeometry(4), g3 = loadGeometry(3), gb = bundleGeometry(), gs = rollCageGeometry(0), go = rollCageGeometry(1), gj = handJackGeometry();
-  g4.name = 'load'; g3.name = 'load'; gb.name = 'bundle'; gs.name = 'cage'; go.name = 'cageOpen'; gj.name = 'jack';
+  var g4 = loadGeometry(4), g3 = loadGeometry(3), gb = bundleGeometry(), gs = rollCageGeometry(0), go = rollCageGeometry(1);
+  g4.name = 'load'; g3.name = 'load'; gb.name = 'bundle'; gs.name = 'cage'; go.name = 'cageOpen';
   scatterChunks(g4, looks.load, tall, false);
   scatterChunks(g3, looks.load, short, false);
   scatterChunks(gb, looks.bundle, bundles, true);
   scatterChunks(sheetGeometry(), looks.bundle, sheets, true);
   scatterChunks(gs, looks.tinted, cagesShut, false);
   scatterChunks(go, looks.tinted, cagesOpen, false);
-  scatterChunks(gj, looks.tinted, jacks, false);
   scatterCartons(cartons);
 
   // 저 멀리 몇 개만 켜진 등
@@ -2026,7 +2012,11 @@ function findNearPark() {
   return null;
 }
 
+function leaveCart() {
+  if (cart.g.visible && !cart.parked) {cart.parked=true;cart.gate=null;}
+}
 function mount(p) {
+  leaveCart();
   riding = p;
   rideHeat = 1;
   trucks.forEach(function (t) {          // 즉시 이쪽으로 돌아섭니다
@@ -3663,7 +3653,7 @@ function updateLoafers(dt) {
 var DAY = 1;
 var WHO = '';
 var lastRec = null;
-var REASON = { truck: '지게차 접촉 사고', driving: '지게차 무단 운전', boss: '피킹 업무 지연', paji: '업무 태만', absence: '업무 태만 · 근무지 이탈', quit: '무단 조퇴', noshow: '무단 결근' };
+var REASON = { jackRide:'자키 탑승 중 지게차 접촉', truck: '지게차 접촉 사고', driving: '지게차 무단 운전', boss: '피킹 업무 지연', paji: '업무 태만', absence: '업무 태만 · 근무지 이탈', quit: '무단 조퇴', noshow: '무단 결근' };
 
 function conf(d) {
   return {
@@ -3871,6 +3861,7 @@ function makeOrder(C, day) {
 }
 
 function renderPda() {
+  if (jackShift && jackShift.active) {jackShift.pda($,DAY);return;}
   if (!order) return;
   $('pdaNo').textContent = order.no;
   var html = '';
@@ -3942,7 +3933,7 @@ var pickCaster = new THREE.Raycaster();
 var pickNdc = new THREE.Vector2();
 
 function canPickNow() {
-  return playable() && !assignment && !leftDesk && !riding && !shipping && !cart.parked && order && !order.done &&
+  return playable() && !jackShift.active && !jackFleet.active && !assignment && !leftDesk && !riding && !shipping && !cart.parked && order && !order.done &&
          !$('pda').classList.contains('up');
 }
 
@@ -4101,7 +4092,7 @@ function hitsBox(x, z, r) {
     var b = c[i];
     if (x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) return true;
   }
-  return false;
+  return !!(jackFleet && jackFleet.blocks(x,z,r));
 }
 function cartIntoRobot(px, pz) {
   if (!cart.g || !cart.g.visible || cart.parked) return false;
@@ -4274,6 +4265,8 @@ function bindInput() {
       if (!e.repeat) { pdaHolds.add('Tab'); syncPda(); }
       return;
     }
+    if ((e.code==='KeyE'||e.code==='KeyR') && !e.altKey && !e.ctrlKey && !e.metaKey && playable() &&
+        !e.repeat && jackAction(e.code==='KeyR')) {e.preventDefault();return;}
     input.keys[e.key.toLowerCase()] = true;
     if (e.key === ' ' && playable() && !e.repeat && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault();
@@ -4312,7 +4305,42 @@ function bindInput() {
   layoutStick();
 }
 
+function jackAvailable() {
+  return playable() && !assignment && !leftDesk && !shipping && !riding && !$('pda').classList.contains('up');
+}
+function jackAction(rideButton) {
+  if (!jackAvailable()) return false;
+  var current=jackFleet.active, unit=current || jackFleet.closeTo(player.x,player.z);
+  if (!unit) return false;
+  if (current && !rideButton && jackShift.canReturn(current)) {
+    jackShift.receive(current,player);
+    Snd.tone(860,.09,.12,'sine');renderPda();
+    if (jackShift.count===jackShift.goal) cleared();
+    else hint('반납 완료 · '+jackShift.count+' / '+jackShift.goal,1500);
+  } else if (current && (!rideButton || jackFleet.mode==='ride')) {
+    jackFleet.release();
+    hint('자키를 세웠습니다',850);
+  } else {
+    if (!jackFleet.enter(unit,rideButton?'ride':'pull')) {hint('손잡이 옆으로 조금 비켜서세요',1200);return true;}
+    leaveCart();
+    hint(rideButton ? (finePointer?'W 전진 · A/D 조향 · S 제동':'이동 스틱 ↑ 발 구르기 · ← → 조향 · ↓ 제동') : '이동해서 끌기',2400);
+  }
+  paintJackActions();return true;
+}
+function paintJackActions() {
+  var current=jackFleet.active, panel=$('jackActions');
+  var visible=jackAvailable() && !!(current || jackFleet.closeTo(player.x,player.z));
+  panel.hidden=!visible;
+  if (!visible)return;
+  var work=$('jackWork'), ride=$('jackRide'), dock=jackShift.canReturn(current), aboard=jackFleet.mode==='ride';
+  work.hidden=aboard&&!dock;
+  var action=dock?'반납':current?'놓기':'끌기', mount=aboard?'내리기':'자키 타기';
+  if(work.firstChild.textContent!==action)work.firstChild.textContent=action;
+  if(ride.firstChild.textContent!==mount)ride.firstChild.textContent=mount;
+}
 function bindOptions() {
+  $('jackWork').addEventListener('click',function(){jackAction(false);});
+  $('jackRide').addEventListener('click',function(){jackAction(true);});
   function paint() {
     $('swF').classList.toggle('on', SET.follow);
     $('swX').classList.toggle('on', SET.invX);
@@ -4353,7 +4381,7 @@ function bindOptions() {
   $('swTts').addEventListener('click', function () { SET.tts = !SET.tts; paint(); saveSet(); });
 
   $('btnRide').addEventListener('click', function () {
-    if(!playable())return;
+    if(!playable()||jackFleet.active)return;
     if (riding) dismount();
     else if (nearPark) mount(nearPark);
   });
@@ -4401,6 +4429,8 @@ function blind(sec) {
 }
 function endRun(kind) {
   if (state !== 'play') return;
+  var onJack=jackFleet.mode==='ride';
+  jackFleet.release();$('jackActions').hidden=true;
   resetPda();
   if(assignment)closeDesk();
   $('dispatchLine').hidden=true;
@@ -4408,7 +4438,7 @@ function endRun(kind) {
   $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   Snd.hush(); Snd.setHum(0);
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
-  mark(DAY, kind==='truck' && riding ? 'driving' : kind);
+  mark(DAY, kind==='truck' && onJack ? 'jackRide' : kind==='truck' && riding ? 'driving' : kind);
   var d = new Date();
   var when = d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '. ' +
              ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
@@ -4417,9 +4447,10 @@ function endRun(kind) {
     var onTruck=!!riding,place;
     if(inPickingArea(player.x,player.z))place=nearBay?nearBay.prefix+' 앞 통로':'피킹 구역 통로';
     else place=inStacks(player.x,player.z)?'공파렛트 야적장':'피킹 구역 외곽 통로';
-    $('rType').textContent=onTruck?'차량 간 충돌':'지게차·보행자 접촉';
+    $('rType').textContent=onJack?'핸드자키·지게차 접촉':onTruck?'차량 간 충돌':'지게차·보행자 접촉';
     $('rDate').textContent=when;$('rPlace').textContent='3층 '+place;
     $('rCause').textContent=mazeAccident?'작업자가 공파렛트 적치 더미 사이 통로에 들어갔다가 그 안을 주행하던 지게차와 접촉함.'
+      :onJack?'작업자가 핸드자키에 올라탄 상태에서 주행 중인 지게차와 접촉함.'
       :onTruck?'작업자가 야적장에 세워 둔 지게차를 운전하던 중 다른 지게차와 충돌함.'
       :'통로에서 작업자와 주행 중인 지게차가 접촉함.';
     $('rFix').textContent=mazeAccident?'공파렛트 적치 구역 사이 통로의 보행자 출입을 금지하고 출입구를 막는다.'
@@ -4460,7 +4491,8 @@ function cleared() {
   Snd.tone(1046, 0.05, 0.12, 'sine');
   setTimeout(function () { Snd.tone(1318, 0.07, 0.12, 'sine'); }, 130);
 
-  $('clearTime').textContent = pajiDayEnd ? '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 파지 롤테이너 5대' :
+  $('jackActions').hidden=true;$('yardGuide').hidden=true;
+  $('clearTime').textContent = jackShift.active ? DAY+'일차 마감 · 자키 '+jackShift.count+'대 회수 · '+Math.round(elapsed)+'초' : pajiDayEnd ? '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 파지 롤테이너 5대' :
     '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 처리 시간 ' + elapsed.toFixed(1) + '초' + (penalty ? ' · 오피킹 ' + (penalty / 12) + '회' : '');
   pajiDayEnd = false;
 
@@ -4765,6 +4797,7 @@ function updatePlayer(dt) {
   if (input.keys['s'] || input.keys['arrowdown']) mz += 1;
   if (input.keys['a'] || input.keys['arrowleft']) mx -= 1;
   if (input.keys['d'] || input.keys['arrowright']) mx += 1;
+  if (jackFleet.active) {jackFleet.update(dt,mx,mz);return;}
   var mag = Math.min(1, Math.hypot(mx, mz));
 
   if (mag > 0.10) {
@@ -5154,6 +5187,7 @@ function removeManager(){
   if(manager){scene.remove(manager.g);disposeTree(manager.g);manager=null;}
 }
 function startIntercept(m){
+  jackFleet.release();$('jackActions').hidden=true;
   state='intercept';m.addressing=true;m.closeTime=0;
   var dx=m.x-player.x,dz=m.z-player.z,d=Math.max(.01,Math.hypot(dx,dz));
   m.stopRange=1.40;
@@ -5469,12 +5503,17 @@ function updateHud(dist) {
     : '피킹 ' + (order.cur + 1) + ' / ' + order.items.length);
   if(leftDesk)lt=DAY+'일차 · 근무지 이탈';
   if(assignment && assignment.outside)lt=DAY+'일차 · 파지 작업 중';
+  if(jackShift.active)lt=DAY+'일차 · 장비 회수';
   if (lt !== updateHud._l) { updateHud._l = lt; $('tlLeft').textContent = lt; }
 
   var rt = (left <= 0 ? (outside ? '지연 · 미확인  ' : '지연  ') : '') +
            mm + ':' + ('0' + ss).slice(-2);
   if(leftDesk)rt=outside?'소재 미확인':'피킹 구역';
   if(assignment && assignment.outside)rt='적재 '+assignment.loaded+'/30';
+  if(jackShift.active){
+    rt='반납 '+jackShift.count+' / '+jackShift.goal;
+    f.style.width=(jackShift.count/jackShift.goal*100)+'%';f.className='';
+  }
   if (rt !== updateHud._r) { updateHud._r = rt; $('tlRight').textContent = rt; }
   $('timefill').style.opacity = (left <= 0 && outside) ? 0.35 : 1;
   $('vig').className = manager && manager.mode==='chase' ? 'boss' : (dist < 8 ? 'danger' : '');
@@ -5506,7 +5545,7 @@ function tick() {
     if(!assignment&&!leftDesk)elapsed += dt;
     updatePlayer(dt);
     if(state!=='play')return;
-    if(!riding){var gateHit=mazeGateAt(player.x,player.z);if(gateHit>=0){openMaze(gateHit);return;}}
+    if(!riding&&!jackFleet.active&&!jackShift.active){var gateHit=mazeGateAt(player.x,player.z);if(gateHit>=0){openMaze(gateHit);return;}}
     settleParcels(dt);
     var nearest = 999;
     for (var i = 0; i < trucks.length; i++) nearest = Math.min(nearest, updateTruck(trucks[i], dt));
@@ -5519,18 +5558,20 @@ function tick() {
     updateLoafers(dt);
     updateZone(dt);
 
-    if (!assignment && !leftDesk && conf(DAY).extra && elapsed > ORDER_SEC * 0.45 && trucks.length < 3 + conf(DAY).truck) {
+    if (!jackShift.active && !assignment && !leftDesk && conf(DAY).extra && elapsed > ORDER_SEC * 0.45 && trucks.length < 3 + conf(DAY).truck) {
       trucks.push(makeTruck(nearestNode(AISLE_X[AISLE_X.length - 2], 37), true));
       pdaFlash('작업 시간 절반 경과 · 지게차 추가 투입', 3400);
     }
     // 랙 구역 안에 있을 때만 찾아옵니다. 밖에 있으면 어디 있는지 모릅니다.
     var inRackZone=inPickingArea(player.x,player.z);
-    var overdue=!assignment && (leftDesk||elapsed+penalty>ORDER_SEC);
+    var overdue=!jackShift.active && !assignment && (leftDesk||elapsed+penalty>ORDER_SEC);
     if (rideHeat > 0 && !riding) rideHeat = Math.max(0, rideHeat - dt);
-    nearPark = findNearPark();
+    paintJackActions();
+    nearPark = jackFleet.active ? null : findNearPark();
     $('btnRide').classList.toggle('on', !!(nearPark || riding));
     $('btnRide').textContent = riding ? '하차' : '탑승';
-    updateCartGuide();
+    if(jackShift.active){$('yardGuide').hidden=false;jackShift.guide(player,$('yardBearing'),$('yardText'));}
+    else updateCartGuide();
     updateFigure(dt, !inRackZone);
     updateRackGlow(dt, !inRackZone);
     updatePA(dt, overdue, !inRackZone);
@@ -5558,10 +5599,10 @@ function tick() {
     $('btnPick').classList.toggle('on', !!(canPick && nearBay.flat));
     $('pickCue').classList.toggle('on', rackInReach);
     $('pickReticle').classList.toggle('on', rackInReach && (locked || finePointer));
-    nearPoster = (nearBay || riding) ? null : findNearPoster();
+    nearPoster = (nearBay || riding || jackFleet.active) ? null : findNearPoster();
     $('btnRead').classList.toggle('on', !!nearPoster);
 
-    if (!assignment && !leftDesk && !cart.parked && order.done && !shipping && dropZone &&
+    if (!jackShift.active && !assignment && !leftDesk && !cart.parked && order.done && !shipping && dropZone &&
         Math.hypot(dropZone.x - player.x, dropZone.z - player.z) < 3.4) {
       shipping = true;
       shipCart();
@@ -5898,10 +5939,13 @@ function updateRobots(dt) {
 }
 
 function resetRun() {
+  jackFleet.reset();$('jackActions').hidden=true;$('yardGuide').hidden=true;
+  jackShift.begin(DAY,firstShift);firstShift=null;
+  $('pdaTitle').textContent=jackShift.active?'자키 회수 지시':'피킹 리스트';
   paused = false; $('pausePanel').hidden = true;
   $('opts').classList.add('hide');
   if(assignment)closeDesk();
-  leftDesk=false;managerCooldown=0;cart.g.visible=true;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
+  leftDesk=false;managerCooldown=0;cart.g.visible=!jackShift.active;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
   if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;
@@ -5976,6 +6020,10 @@ function resetRun() {
     rail.boxes.forEach(function (b) { scene.remove(b.m); });
     rail.boxes = [];
   }
+  if(jackShift.active){
+    order={no:'장비 회수',items:[],cur:0,done:false};rackInventoryRevision++;
+    state='play';renderPda();return;
+  }
   var best = null, bestSec = 1e9;
   for (var oi = 0; oi < 8; oi++) {
     var cand = makeOrder(C, DAY);
@@ -6015,7 +6063,8 @@ function start() {
   ['intro', 'clear', 'report', 'fact', 'note', 'board'].forEach(function (id) { $(id).classList.add('hide'); });
   resetRun();
   layoutStick();
-  hint('PDA 확인', 2200);
+  if(jackShift.active)pdaFlash('금일 장비 회수 배정 · 빈 자키 3대를 노란 반납선으로',3800);
+  else hint('PDA 확인', 2200);
 }
 
 function init() {
@@ -6052,6 +6101,15 @@ function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   clock = new THREE.Clock();
   buildWorld();
+  // Keep three loose jacks within a first shift's walking distance of dispatch.
+  [[-14,-90],[24,-96],[-36,-92]].forEach(function(p,i){jackSeeds[i].x=p[0];jackSeeds[i].z=p[1];});
+  jackFleet = createFloorJacks({
+    scene:scene, camera:camera, player:player, boxPart:boxPart, wheelPart:wheelPart,
+    tubePart:tubePart, mergeParts:mergeParts, hitsBox:hitsBox, walk:movePlayer,
+    blocked:function(x,z,r){return hitsBox(x,z,r)||robotBlocks(x,z)||blockedByDebris(x,z);},
+    kickSound:function(){Snd.noise(.06,560,.055);}, rollSound:function(){Snd.wheel();}
+  },jackSeeds);
+  jackShift = createJackRecovery(scene,jackFleet,hitsBox,AISLE_X[Math.floor(AISLE_X.length/2)]);
   buildLampPool();
   buildRackGlow();
   buildParked();
@@ -6076,7 +6134,7 @@ function init() {
   function showStar(on) { $('introBoard').classList.toggle('hide', !on); }
   $('startBtn').addEventListener('click', function () {
     // 안내문은 첫 근무에만 붙어 있습니다
-    if (DAY > 1) { showStar(false); Snd.init(); Snd.warm(); start(); }
+    if (DAY > 1 || jackShift.assign(DAY,firstShift)) { showStar(false); Snd.init(); Snd.warm(); start(); }
     else showNote();
   });
   // 키패드
