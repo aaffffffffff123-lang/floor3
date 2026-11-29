@@ -40,11 +40,21 @@ body.ready #deskToggle{z-index:5}
 .rollBtns button:disabled{opacity:.55}.rollBtns button:active{transform:translateY(2px);border-bottom-width:2px}
 .count.roll b{color:#a7e0b4}.count.stock b{color:#8ec9ff}.stock,.roll{border-left:1px solid #bbb6a156;padding-left:9px}.roll{border-left:0;padding-left:0}
 @media(max-width:560px){.metrics{gap:5px}}
+#pauseBtn{width:43px;height:43px;background:#29322bd9;border:1px solid #c5c2ac73;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:4px;pointer-events:auto;padding:0}
+#pauseBtn i{display:block;width:4px;height:14px;border-radius:1px;background:#fcf3dc}
+#pauseBtn[hidden]{display:none}
+#pausePanel{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;background:#141a16a6}
+#pausePanel[hidden]{display:none}
+#pausePanel .card{background:#f4ecd8;color:#2b2a22;border:1px solid #fff6df;border-bottom:5px solid #b69863;border-radius:6px;padding:24px 24px 20px;width:min(84vw,320px);text-align:center;box-shadow:0 14px 40px #0a0e0b99}
+#pausePanel h2{margin:0 0 6px;font:900 24px system-ui;letter-spacing:-.03em;color:#2a3a2f}
+#pausePanel p{margin:0 0 16px;font-size:14px;font-weight:650;color:#5b5747}
+#pauseGo{width:100%;padding:13px 0;border-radius:6px;font-size:17px;background:#f0b84f;color:#2a2416;border:1px solid #ffd98e;border-bottom:4px solid #a87521}
+@media(max-width:560px){#pauseBtn{width:37px;height:37px}}
 </style>
 </head>
 <body class="ready">
 <canvas id="world" aria-label="박스 테이프를 손가락이나 마우스로 그어 자르는 3D 작업대"></canvas><div id="shade"></div><canvas id="fx" aria-hidden="true"></canvas>
-<header><div class="tools"><div class="metrics" id="hudMeters"><span class="count roll">롤테이너 <b id="rollNo">1</b><em>/5</em></span><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span><span class="count stock" id="stockMeter" hidden>회수 <b id="stock">0</b></span></div><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
+<div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>박스도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div><header><div class="tools"><div class="metrics" id="hudMeters"><span class="count roll">롤테이너 <b id="rollNo">1</b><em>/5</em></span><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span><span class="count stock" id="stockMeter" hidden>회수 <b id="stock">0</b></span></div><button type="button" id="pauseBtn" aria-label="일시정지"><i></i><i></i></button><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
 <button type="button" id="deskToggle">자리 뜨기</button><footer><div id="beatLabel" hidden>다음 박스<div id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><p id="help" role="status">박스 바닥 테이프 자국을 따라 그으세요.</p><button id="again" type="button" hidden>다시 작업하기</button></footer>
 <section id="rollPanel" hidden aria-live="polite"><h2 id="rollTitle">롤테이너 1대 완료</h2><p id="rollStats"></p><p id="rollNote"></p><div class="rollBtns"><button type="button" id="rollBack">피킹장 복귀</button><button type="button" id="rollMore">한 대 더</button></div></section>
 <section id="splash" aria-label="파지 닌자 시작 화면"><h1 aria-label="파지 NINJA"><svg xmlns="http://www.w3.org/2000/svg" viewBox="60 -5 490 355" role="img" aria-label="파지 NINJA" preserveAspectRatio="xMidYMid meet">
@@ -1054,6 +1064,7 @@ function restoreDesk(s){
 }
 function leaveDesk(){
  if(away)return;
+ if(paused)setPaused(false);
  if(round==='lost'){
    away=true;
    if(onShift)reportDesk('paji-walkout');
@@ -1270,10 +1281,10 @@ for(const name of ['pointercancel','lostpointercapture'])canvas.addEventListener
 function releaseInput(){cancelStroke();clearFx();}
 window.addEventListener('blur',releaseInput);
 function goneAway(){releaseInput();audio.pause();}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){goneAway();}else{
+document.addEventListener('visibilitychange',()=>{if(document.hidden){setPaused(true);goneAway();}else{
  previous=performance.now();outsideStamp=previous;redrawUntil=previous+800;
  if(contextLost)showReload();
- if(!away&&round!=='ready'&&audio.enabled)audio.start();
+ if(!away&&!paused&&round!=='ready'&&audio.enabled)audio.start();
 }});
 window.addEventListener('pagehide',goneAway);
 let contextLost=false,reloadTimer=0;
@@ -1303,10 +1314,23 @@ function finishAction(){
 }
 $('again').addEventListener('click',finishAction);
 let previous=null,lastPaint=-100,redrawUntil=0;
+let paused=false;
+function canPause(){return !away&&(round==='live'||round==='draining');}
+function setPaused(on){
+ if(on===paused||(on&&!canPause()))return;
+ paused=on;$('pausePanel').hidden=!on;releaseInput();
+ if(on)audio.pause();else{previous=performance.now();redrawUntil=previous+600;if(audio.enabled)audio.start();}
+}
+$('pauseBtn').addEventListener('click',e=>{e.stopPropagation();setPaused(true);});
+$('pauseGo').addEventListener('click',e=>{e.stopPropagation();setPaused(false);});
+addEventListener('keydown',e=>{if(e.code==='KeyP'||e.code==='Escape')setPaused(!paused);});
+
 function frame(now){
  requestAnimationFrame(frame);
  const dt=previous==null?0:Math.max(0,(now-previous)/1000);previous=now;
  if(document.hidden||contextLost||away)return;
+ $('pauseBtn').hidden=!canPause()&&!paused;
+ if(paused){if(now-lastPaint>200){renderer.render(scene,camera);lastPaint=now;}return;}
  const animDt=Math.min(dt,.075);
  if(round!=='ready')tickTime+=dt;
  if(round==='live'||round==='draining'||round==='rolled'||round==='swap'||round==='won')audio.music(tickTime);
