@@ -74,6 +74,7 @@ body{font-family:'Gothic A1',sans-serif;color:#fff;user-select:none;touch-action
 #btnPick:active{background:#FFC531;color:#17191C}
 #btnPda{left:22px;right:auto;bottom:232px;width:62px;height:62px;font-size:12px;line-height:1.15}
 #btnPda i{font-style:normal;font-family:'Gothic A1';font-weight:700;font-size:8px;opacity:.7}
+@media(pointer:fine){#btnPda i{font-size:11px}}
 body.pdaup #btnPick,body.pdaup #gear,body.pdaup #pauseBtn,body.pdaup #safe,body.pdaup #hint{opacity:0}
 #pauseBtn{position:absolute;transition:opacity .18s;top:calc(54px + env(safe-area-inset-top));right:14px;width:36px;height:36px;
   border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.35);pointer-events:auto;cursor:pointer;
@@ -367,7 +368,7 @@ input[type=range]{width:140px}
   <button class="rb" id="btnPick">평치 담기</button>
   <button class="rb" id="btnRead">읽기</button>
   <button class="rb" id="btnRide">탑승</button>
-  <button class="rb" id="btnPda">PDA<br><i>누르고<br>있기</i></button>
+  <button class="rb" id="btnPda" aria-keyshortcuts="Tab">PDA<br><i>누르고<br>있기</i></button>
   <button id="gear" aria-label="설정">⚙</button>
   <button id="pauseBtn" aria-label="일시정지"><i></i><i></i></button>
 </div>
@@ -3931,6 +3932,7 @@ function findNearPoster() {
 }
 function openPoster() {
   if (!playable()||!nearPoster) return;
+  resetPda();
   $('posterImg').src = nearPoster.url;
   $('poster').classList.add('on');
   Snd.tone(880, 0.06, 0.1, 'sine');
@@ -4141,6 +4143,24 @@ function saveSet() { try { localStorage.setItem('bluespot.set', JSON.stringify(S
 
 var finePointer = window.matchMedia('(pointer:fine)').matches;
 var input = { mx: 0, mz: 0, keys: {} };
+var pdaHolds = new Set(), pdaFlashT = null;
+function syncPda() {
+  var open = pdaHolds.size > 0 || pdaFlashT !== null;
+  $('pda').classList.toggle('up', open);
+  document.body.classList.toggle('pdaup', open);
+}
+function releasePda(source) {
+  if (pdaHolds.delete(source)) syncPda();
+}
+function resetPda() {
+  pdaHolds.clear();
+  if (pdaFlashT !== null) {
+    clearTimeout(pdaFlashT);
+    pdaFlashT = null;
+    renderPda();
+  }
+  syncPda();
+}
 var stickId = null, lookId = null;
 var stickOrigin = { x: 0, y: 0 }, lookOrigin = { x: 0, y: 0 };
 var look = { x: 0, y: 0 };
@@ -4246,24 +4266,38 @@ function bindInput() {
     turn(e.movementX * 0.0016, e.movementY * 0.0013);
   });
   window.addEventListener('keydown', function (e) {
+    if (e.key === 'Tab') {
+      if (!playable() || paused || shipping || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
+          e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      e.preventDefault();
+      if (!e.repeat) { pdaHolds.add('Tab'); syncPda(); }
+      return;
+    }
     input.keys[e.key.toLowerCase()] = true;
     if (e.key === ' ' && playable() && !e.repeat && !/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)) {
       e.preventDefault();
       if (!pickAtScreen(0,0,true) && nearPoster) openPoster();
     }
   });
-  window.addEventListener('keyup', function (e) { input.keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('keyup', function (e) {
+    if (e.key === 'Tab') releasePda('Tab');
+    else input.keys[e.key.toLowerCase()] = false;
+  });
+  window.addEventListener('blur', resetPda);
 
   $('pickCue').textContent = finePointer ? '선반 칸을 클릭' : '선반 칸을 탭';
   bindShelfTaps();
   var pdaBtn = $('btnPda');
-  function pdaUp(v) {
-    $('pda').classList.toggle('up', v);
-    document.body.classList.toggle('pdaup', v);
-  }
-  pdaBtn.addEventListener('pointerdown', function (e) { if(!playable())return; e.stopPropagation(); pdaBtn.setPointerCapture(e.pointerId); pdaUp(true); });
-  pdaBtn.addEventListener('pointerup', function () { pdaUp(false); });
-  pdaBtn.addEventListener('pointercancel', function () { pdaUp(false); });
+  if (finePointer) pdaBtn.querySelector('i').textContent = 'Tab 꾹';
+  pdaBtn.addEventListener('pointerdown', function (e) {
+    if (!playable() || paused || shipping || e.button !== 0) return;
+    e.stopPropagation(); pdaBtn.setPointerCapture(e.pointerId);
+    pdaHolds.add(e.pointerId); syncPda();
+  });
+  function releaseButton(e) { releasePda(e.pointerId); }
+  pdaBtn.addEventListener('pointerup', releaseButton);
+  pdaBtn.addEventListener('pointercancel', releaseButton);
+  pdaBtn.addEventListener('lostpointercapture', releaseButton);
 
   $('btnPick').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
   $('btnPick').addEventListener('click', function () {
@@ -4366,6 +4400,7 @@ function blind(sec) {
 }
 function endRun(kind) {
   if (state !== 'play') return;
+  resetPda();
   if(assignment)closeDesk();
   $('dispatchLine').hidden=true;
   state = 'over';
@@ -4414,6 +4449,7 @@ function endRun(kind) {
 
 function cleared() {
   if (state !== 'play') return;
+  resetPda();
   state = 'over';
   $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
   Snd.hush(); Snd.setHum(0);
@@ -4582,21 +4618,19 @@ function updateFactory(dt) {
 }
 
 /* PDA가 알아서 올라와 알려주고 다시 내려갑니다 */
-var pdaFlashT = null;
 function pdaFlash(msg, ms) {
   var el = $('pdaHint');
   el.dataset.keep = el.textContent;
   el.textContent = msg;
-  $('pda').classList.add('up');
-  document.body.classList.add('pdaup');
   Snd.tone(1500, 0.07, 0.16, 'square');
   setTimeout(function () { Snd.tone(1180, 0.09, 0.14, 'square'); }, 90);
   clearTimeout(pdaFlashT);
   pdaFlashT = setTimeout(function () {
-    $('pda').classList.remove('up');
-    document.body.classList.remove('pdaup');
+    pdaFlashT = null;
+    syncPda();
     renderPda();
   }, ms || 3000);
+  syncPda();
 }
 
 function announce(text, bad) {
@@ -5223,7 +5257,7 @@ function resetPads(){
   ['stickBase','lookBase'].forEach(function(id){$(id).style.opacity=.38;});
   ['stickKnob','lookKnob'].forEach(function(id){$(id).style.opacity=.46;});
   $('poster').classList.remove('on');$('opts').classList.add('hide');
-  $('pda').classList.remove('up');document.body.classList.remove('pdaup');layoutStick();
+  resetPda();layoutStick();
 }
 function captureAssignment(){
   cart.recovery=null;
