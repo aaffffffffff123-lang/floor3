@@ -766,7 +766,7 @@ function createCarton(n,rush=false){
    box(hinge,0,0,lipDepth/2,len,.018,lipDepth,side);
    // The opened top is folded in underneath; the flaps swing out flat when the carton is broken down.
    const foot=group(face);foot.position.y=.012+(i%2?.004:0);box(foot,0,0,-lipDepth/2,len*.98,.016,lipDepth,side);
-   const rest=REST.line[i];foot.rotation.x=rest;feet.push(foot);footRest.push(rest);
+   const rest=linePose(d)[i];foot.rotation.x=rest;feet.push(foot);footRest.push(rest);
    if(i%2===0){
      box(hinge,0,.012,lipDepth-.024,len,.005,.050,tape);
      if(K.double)layerMeshes.push(box(hinge,.02,.016,lipDepth-.03,len*.97,.005,.056,tapeLayer));
@@ -816,9 +816,24 @@ function foldBox(c,shear,open){
  }
 }
 function disposeBox(c){if(c.root.parent)c.root.parent.remove(c.root);c.root.traverse(o=>{if(o.isInstancedMesh&&o.dispose)o.dispose();});}
-// The opened top flaps are folded in under the carton while it rides the rollers or sits on the floor pile.
-const TUCK=[Math.PI-.05,Math.PI-.05,Math.PI-.05,Math.PI-.05],REST={line:TUCK,pile:TUCK};
-function setRest(c,mode){if(c.styro)return;c.footRest=REST[mode].slice();foldBox(c,0,0);}
+// The carton comes in upside down, so its opened top is underneath. On the rollers its two long flaps open out to either side.
+// They lie flat when they can. On a wide carton they are raised just enough that, seen from the camera, they stay clear of the knife
+// resting on its shelf beside the rollers and of the plate on that side: in the tall view the shelf is beside the carton on screen,
+// in the other views in front of it. The two end flaps are folded in under it, since the next carton is right behind.
+// On the floor pile all four are pressed in under it.
+const TUCK=Math.PI-.05;
+function flapRise(d){
+ const lip=d*.5,edge=d/2+.036,knifeIn=LINE_W/2+.27-.125,knifeTop=ROLLER_TOP-.07,face=LINE_W/2+.089,plateTop=ROLLER_TOP-.02;
+ const off=L?L.off:V(.841,6.75,6.849),el=Math.atan2(off.y,Math.hypot(off.x,off.z)),ce=Math.cos(el),se=Math.sin(el);
+ const clear=Math.max(knifeTop*ce-knifeIn*se,plateTop*ce-face*se)+.03;
+ for(let a=.06;a<1.3;a+=.02){
+   const q=edge+lip*Math.cos(a),y=ROLLER_TOP+.012+lip*Math.sin(a);
+   if(layoutName==='tall'?q<knifeIn-.01:y*ce-q*se>clear)return a;
+ }
+ return 1.3;
+}
+function linePose(d){const rise=flapRise(d);return [rise,TUCK,rise,TUCK];}
+function setRest(c,mode){if(c.styro)return;c.footRest=mode==='pile'?[TUCK,TUCK,TUCK,TUCK]:linePose(c.d);foldBox(c,0,0);}
 
 // Goods that were left inside a carton. They jump out when it bursts open.
 const goodsMats={
@@ -1089,6 +1104,8 @@ function applyLayout(name){
  L.knifePark=ledge.clone().sub(V(knifeMid.x*kc+knifeMid.z*ks,0,-knifeMid.x*ks+knifeMid.z*kc)).setY(ledge.y+knifeFoot+.002);
  L.bossPath=L.boss.map(p=>p[2]?V(p[0],0,p[1]):at(p[0],p[1]));
  for(const c of pile)c.settle=true;
+ // How far the flaps open depends on where the knife shelf shows on screen.
+ for(const c of line)if(!c.styro)setRest(c,'line');
  if(manager.g.visible){manager.g.position.copy(L.bossPath[Math.min(boss.at,L.bossPath.length-1)]);}
 }
 const cartBase=V();
@@ -1154,7 +1171,13 @@ function dropToPile(c){
 function refeedCandidate(){for(let i=pile.length-1;i>=0;i--){const c=pile[i];if(!c.dead&&c.state==='pile'&&!c.flying)return c;}return null;}
 function takeFromPile(c){
  pile.splice(pile.indexOf(c),1);for(const p of pile)p.settle=true;
+ // The long flaps swing back out while the carton is lifted onto the rollers. They swing down under it, not up through its wall.
+ const was=c.footRest?c.footRest.slice():null;
  updateMiss(-1);setRest(c,'line');enterLine(c,'pile');
+ if(was&&!c.styro){
+   c.enter.fromRest=was;c.enter.toRest=c.footRest.map((to,i)=>was[i]>Math.PI/2&&to<Math.PI/2?to+Math.PI*2:to);
+   c.feet.forEach((f,i)=>{f.rotation.x=was[i];});
+ }
 }
 function newCarton(rush){const c=createCarton(issued++,rush);return c;}
 function feedOne(){
@@ -1213,7 +1236,9 @@ function burst(c){
  let local=index%2?.02:-.02,ty=cart.rotation.y+local;
  while(ty-c.root.rotation.y>Math.PI/2){ty-=Math.PI;local-=Math.PI;}
  while(ty-c.root.rotation.y<-Math.PI/2){ty+=Math.PI;local+=Math.PI;}
- flights.push({c,mode:'good',start:tickTime,duration:1.06,origin:c.root.position.clone(),yaw:c.root.rotation.y,ty,local,index,chain});
+ foldBox(c,1,1);c.flat=measureFlat(c);foldBox(c,0,0);
+ const place=sheetPlace(index,c,local);
+ flights.push({c,mode:'good',start:tickTime,duration:1.06,origin:c.root.position.clone(),yaw:c.root.rotation.y,ty,local,index,chain,place});
  audio.burst(chain);buzz(12+Math.min(4,chain)*7);
  const k=Math.min(4,chain-1);
  freezeUntil=Math.max(freezeUntil,performance.now()+38+k*16);
@@ -1224,17 +1249,36 @@ function burst(c){
  redrawUntil=performance.now()+1600;
 }
 function cartOffsetYaw(){return 0;}
-function sheetLocal(n,c,yaw){const k=(c.h+c.d*.45)*.5;return cartLocal(n,c).add(V(Math.sin(yaw)*k,0,Math.cos(yaw)*k));}
-function cartLocal(n,c){
- // Flattened sheets stack on the deck of the cage, a little off square.
- const packet=n%3-1;
- return V(packet*.04+(n%2?.03:-.02),deckY+.044+n*.047,(n%2?.035:-.03));
+// The part of the cage deck a sheet may cover: in front of the back panel and its sign, inside the end gates, and up to the open front edge.
+const SHEET_ROOM={x:1.6,back:-.845,front:.955};
+// The broken-down carton's reach in its own frame, measured with the carton folded flat. Tape marks on top are left out.
+function measureFlat(c){
+ c.root.updateMatrixWorld(true);
+ const inv=new THREE.Matrix4().copy(c.root.matrixWorld).invert(),m=new THREE.Matrix4(),part=new THREE.Box3(),all=new THREE.Box3();
+ const visit=o=>{
+   if(o===c.marks)return;
+   if(o.isMesh&&!o.isInstancedMesh){
+     if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+     all.union(part.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv,o.matrixWorld)));
+   }
+   for(const k of o.children)visit(k);
+ };
+ visit(c.body);
+ return {cx:(all.min.x+all.max.x)/2,cy:(all.min.y+all.max.y)/2,hw:(all.max.x-all.min.x)/2,hd:(all.max.y-all.min.y)/2};
+}
+// Where sheet n lies on the deck, a little off square. A sheet longer than the deck is shrunk just enough that no edge goes through the panels.
+function sheetPlace(n,c,yaw){
+ const f=c.flat,co=Math.cos(yaw),si=Math.sin(yaw),R=SHEET_ROOM;
+ const ew=f.hw*Math.abs(co)+f.hd*Math.abs(si),ed=f.hw*Math.abs(si)+f.hd*Math.abs(co);
+ const half=(R.front-R.back)/2,mid=(R.front+R.back)/2,s=Math.min(1,(R.x-.07)/ew,(half-.03)/ed),packet=n%3-1;
+ const x=clamp(packet*.04+(n%2?.03:-.02),-R.x+s*ew,R.x-s*ew),z=clamp(mid+(n%2?.03:-.03),R.back+s*ed,R.front-s*ed);
+ return {s,pos:V(x-s*(f.cx*co-f.cy*si),deckY+.044+n*.047,z+s*(f.cx*si+f.cy*co))};
 }
 function animateFlight(f){
  const c=f.c,t=clamp((tickTime-f.start)/f.duration);
  if(f.mode==='good'){
    cart.updateMatrixWorld(true);
-   const dest=cart.localToWorld(sheetLocal(f.index,c,f.local));
+   const dest=cart.localToWorld(f.place.pos.clone());
    const pop=clamp(t/.13),open=t<.13?backOut(pop)*1.08:1;
    foldBox(c,smooth((t-.12)/.24),open);
    const lay=smooth((t-.18)/.25),move=smooth((t-.34)/.5);
@@ -1242,6 +1286,7 @@ function animateFlight(f){
    const peak=Math.max(f.origin.y,dest.y)+1.45;
    c.root.position.y=t<.12?f.origin.y+Math.sin(Math.PI*pop)*.13:t<.64?mix(f.origin.y,peak,smooth((t-.3)/.34)):mix(peak,dest.y,((t-.64)/.36)**2);
    const s=1+Math.sin(Math.PI*clamp(t/.16))*.05;c.body.scale.set(s,1,s);
+   c.root.scale.setScalar(mix(1,f.place.s,move));
    c.root.rotation.set(mix(0,-Math.PI/2,lay),mix(f.yaw,f.ty+cartOffsetYaw(),move),0,'YXZ');
  }else if(f.mode==='drop'){
    const dest=pileHome(pile.indexOf(c)),e=smooth(t);
@@ -1261,7 +1306,7 @@ function animateFlight(f){
  if(f.mode==='good'){
    c.body.scale.set(1,1,1);c.body.remove(c.marks);for(const s of c.seams){s.slices.dispose?.();s.lips.dispose?.();}
    delete c.root.userData.paintLayer;delete c.root.userData.lineBox;
-   sheets.attach(c.root);c.root.position.copy(sheetLocal(f.index,c,f.local));c.root.rotation.set(-Math.PI/2,f.local,0,'YXZ');
+   sheets.attach(c.root);c.root.position.copy(f.place.pos);c.root.rotation.set(-Math.PI/2,f.local,0,'YXZ');c.root.scale.setScalar(f.place.s);
    decked.push(c);loaded=Math.min(TARGET,loaded+1);$('loaded').textContent=String(loaded).padStart(2,'0');
    kick=Math.max(kick,.75+.38*(Math.min(4,f.chain)-1));
    audio.land(f.chain);
@@ -1802,9 +1847,10 @@ function restoreDesk(s){
  clearDesk();fillTote(savedStock);
  tickTime=s.time;rollStartT=s.start;rollChain=s.chain;issued=s.issued;
  for(const [n,r] of s.decked){
-   const c=createCarton(n,!!r);c.body.remove(c.marks);foldBox(c,1,1);
+   const c=createCarton(n,!!r);c.body.remove(c.marks);foldBox(c,1,1);c.flat=measureFlat(c);
    delete c.root.userData.paintLayer;delete c.root.userData.lineBox;
-   const yaw=decked.length%2?.02:-.02;sheets.add(c.root);c.root.position.copy(sheetLocal(decked.length,c,yaw));c.root.rotation.set(-Math.PI/2,yaw,0,'YXZ');
+   const yaw=decked.length%2?.02:-.02,place=sheetPlace(decked.length,c,yaw);
+   sheets.add(c.root);c.root.position.copy(place.pos);c.root.rotation.set(-Math.PI/2,yaw,0,'YXZ');c.root.scale.setScalar(place.s);
    batch(c.body);decked.push(c);
  }
  loaded=decked.length;$('loaded').textContent=String(loaded).padStart(2,'0');
@@ -1963,6 +2009,7 @@ function animate(dt,frozen){
      c.root.position.lerpVectors(e.from,dest,k);c.root.position.y+=Math.sin(Math.PI*t)*e.arc;
      const swing=e.by==='hand'?0:(1-k)*.6;
      c.root.rotation.set(0,L.lineYaw+c.jit+swing,Math.sin(Math.PI*t)*(e.by==='hand'?0:.14));
+     if(e.fromRest)c.feet.forEach((f,i)=>{f.rotation.x=t>=1?c.footRest[i]:mix(e.fromRest[i],e.toRest[i],k);});
      if(t>=1){c.state='line';c.enter=null;}
      continue;
    }

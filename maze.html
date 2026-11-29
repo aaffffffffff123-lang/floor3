@@ -18,6 +18,10 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050607;col
 #stickBase,#stickKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 #stickBase{width:118px;height:118px;border:1.5px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18)}
 #stickKnob{width:52px;height:52px;background:rgba(255,255,255,.26)}
+#lookBase,#lookKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
+#lookBase{width:118px;height:118px;border:1.5px solid rgba(95,184,255,.36);background:rgba(0,0,0,.18)}
+#lookKnob{width:52px;height:52px;background:rgba(95,184,255,.3)}
+#red,#fade{will-change:opacity}
 #pdaMark{position:fixed;right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top));display:none;align-items:center;gap:7px;
   font:700 13px system-ui;color:#bff3c7;background:#0d1a12cc;border:1px solid #6fd58a66;border-radius:4px;padding:6px 10px}
 #pdaMark.on{display:flex}#pdaMark i{width:12px;height:18px;border-radius:2px;background:#79e895;box-shadow:0 0 8px #79e895}
@@ -48,7 +52,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050607;col
 <button type="button" id="pauseBtn" aria-label="일시정지"><i></i><i></i></button>
 <div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>피킹 시간도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div>
 <div id="pdaMark"><i></i>PDA</div>
-<div id="stickBase"></div><div id="stickKnob"></div>
+<div id="stickBase"></div><div id="stickKnob"></div><div id="lookBase"></div><div id="lookKnob"></div>
 <div id="reload"><p>화면을 다시 불러와야 합니다</p><button type="button" onclick="location.reload()">다시 열기</button></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>
@@ -155,20 +159,27 @@ floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(GW /
 var floor = new THREE.Mesh(new THREE.PlaneGeometry(GW * T + 30, GH * T + 30), new THREE.MeshLambertMaterial({ map: floorTex }));
 floor.rotation.x = -Math.PI / 2; scene.add(floor);
 
-// A plastic pallet: top deck, three runners with the fork openings between them, and a bottom deck.
+// A plastic pallet: top deck on nine legs, open for forks on all four sides. Built once as shared corners.
+// The leg ends are left out: they sit against the deck above and the deck or the floor below, so they never show.
 function palletGeometry() {
-  // Four-way plastic pallet on nine legs: the fork openings go through on all four sides.
-  var parts = [[1.08, .04, 1.08, 0, .13, 0]];
-  [-.455, 0, .455].forEach(function (x) {
-    [-.455, 0, .455].forEach(function (z) { parts.push([.17, .11, .17, x, .055, z]); });
-  });
-  var pos = [], nor = [], m = new THREE.Matrix4();
-  parts.forEach(function (p) {
-    var g = new THREE.BoxGeometry(p[0], p[1], p[2]).toNonIndexed(); m.makeTranslation(p[3], p[4], p[5]); g.applyMatrix4(m);
-    pos.push.apply(pos, g.attributes.position.array); nor.push.apply(nor, g.attributes.normal.array);
-  });
+  var pos = [], nor = [], idx = [];
+  function face(c, u, v, n) {
+    var b = pos.length / 3;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k) {
+      pos.push(c[0] + u[0] * k[0] + v[0] * k[1], c[1] + u[1] * k[0] + v[1] * k[1], c[2] + u[2] * k[0] + v[2] * k[1]); nor.push(n[0], n[1], n[2]);
+    });
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  function block(w, h, d, x, y, z, ends) {
+    var hw = w / 2, hh = h / 2, hd = d / 2;
+    face([x + hw, y, z], [0, 0, -hd], [0, hh, 0], [1, 0, 0]); face([x - hw, y, z], [0, 0, hd], [0, hh, 0], [-1, 0, 0]);
+    face([x, y, z + hd], [hw, 0, 0], [0, hh, 0], [0, 0, 1]); face([x, y, z - hd], [-hw, 0, 0], [0, hh, 0], [0, 0, -1]);
+    if (ends) { face([x, y + hh, z], [hw, 0, 0], [0, 0, -hd], [0, 1, 0]); face([x, y - hh, z], [hw, 0, 0], [0, 0, hd], [0, -1, 0]); }
+  }
+  block(1.08, .04, 1.08, 0, .13, 0, true);
+  [-.455, 0, .455].forEach(function (x) { [-.455, 0, .455].forEach(function (z) { block(.17, .11, .17, x, .055, z, false); }); });
   var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setIndex(idx);
   return geo;
 }
 var palletGeo = palletGeometry();
@@ -176,31 +187,59 @@ var palletMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 var TINTS = [0x7A2233, 0x8FBE3A, 0x1E2024, 0x6c1d2c, 0x7fae33];
 var STEP = 0.15;
 // Columns are chunked by row so whole rows behind the camera drop out.
+// Far down the aisles, where the dust has swallowed the fork openings, each column is drawn as one plain block instead.
+var wallChunks = [], farGeo = new THREE.BoxGeometry(1, 1, 1), farMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
 (function buildWalls() {
-  var chunks = {}, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), col = new THREE.Color();
+  var chunks = {}, mtx = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   for (var ty = 0; ty < GH; ty++) for (var tx = 0; tx < GW; tx++) {
     if (!walls[ty][tx]) continue;
     var along = (ty % CELL === 0) ? 0 : Math.PI / 2;               // fork openings face the corridor
     var n = 14 + Math.floor(rnd() * 10), tint = TINTS[Math.floor(rnd() * TINTS.length)], ck = Math.floor(ty / 6) + '_' + Math.floor(tx / 6);
-    if (!chunks[ck]) chunks[ck] = [];
+    if (!chunks[ck]) chunks[ck] = { pallets: [], columns: [] };
+    chunks[ck].columns.push([tileX(tx), tileZ(ty), n * STEP, tint, along]);
     for (var k = 0; k < n; k++) {
       var t = rnd() < .85 ? tint : TINTS[Math.floor(rnd() * TINTS.length)];
-      chunks[ck].push([tileX(tx) + (rnd() - .5) * .07, k * STEP, tileZ(ty) + (rnd() - .5) * .07, along + (rnd() - .5) * .06, t]);
+      chunks[ck].pallets.push([tileX(tx) + (rnd() - .5) * .07, k * STEP, tileZ(ty) + (rnd() - .5) * .07, along + (rnd() - .5) * .06, t]);
     }
   }
   Object.keys(chunks).forEach(function (k) {
     // Each block of columns gets its own bounds so blocks out of view are skipped.
-    var list = chunks[k], geo = palletGeo.clone(), mx = 0, mz = 0;
+    var list = chunks[k].pallets, cols = chunks[k].columns, geo = palletGeo.clone(), mx = 0, mz = 0;
+    var box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, top: 0 };
     list.forEach(function (it) { mx += it[0]; mz += it[2]; }); mx /= list.length; mz /= list.length;
-    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(mx, 2, mz), 6.2);
+    cols.forEach(function (c) { box.x0 = Math.min(box.x0, c[0] - .6); box.x1 = Math.max(box.x1, c[0] + .6); box.z0 = Math.min(box.z0, c[1] - .6); box.z1 = Math.max(box.z1, c[1] + .6); box.top = Math.max(box.top, c[2] + .05); });
+    var bounds = new THREE.Sphere(new THREE.Vector3(mx, 2, mz), 6.2);
+    geo.boundingSphere = bounds;
     var mesh = new THREE.InstancedMesh(geo, palletMat, list.length);
     list.forEach(function (it, i) {
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), it[3]); p.set(it[0], it[1], it[2]); mtx.compose(p, q, s);
+      q.setFromAxisAngle(up, it[3]); p.set(it[0], it[1], it[2]); mtx.compose(p, q, s);
       mesh.setMatrixAt(i, mtx); mesh.setColorAt(i, col.setHex(it[4]));
     });
     scene.add(mesh);
+    var fg = farGeo.clone(); fg.boundingSphere = bounds.clone();
+    var far = new THREE.InstancedMesh(fg, farMat, cols.length), size = new THREE.Vector3();
+    cols.forEach(function (c, i) {
+      q.setFromAxisAngle(up, c[4]); p.set(c[0], c[2] / 2, c[1]); mtx.compose(p, q, size.set(1.08, c[2], 1.08));
+      far.setMatrixAt(i, mtx); far.setColorAt(i, col.setHex(c[3]).multiplyScalar(.8));
+    });
+    far.visible = false; scene.add(far);
+    wallChunks.push({ near: mesh, far: far, x0: box.x0, x1: box.x1, z0: box.z0, z1: box.z1, isFar: false,
+      box: new THREE.Box3(new THREE.Vector3(box.x0, 0, box.z0), new THREE.Vector3(box.x1, box.top, box.z1)) });
   });
 })();
+// Blocks of columns are tested by their own box against the view, which is tighter than the round bounds three.js uses.
+var wallFrustum = new THREE.Frustum(), wallView = new THREE.Matrix4();
+function updateWallDetail() {
+  camera.updateMatrixWorld();
+  wallView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); wallFrustum.setFromProjectionMatrix(wallView);
+  var cx = camera.position.x, cz = camera.position.z;
+  for (var i = 0; i < wallChunks.length; i++) {
+    var c = wallChunks[i], dx = Math.max(0, c.x0 - cx, cx - c.x1), dz = Math.max(0, c.z0 - cz, cz - c.z1), d = Math.sqrt(dx * dx + dz * dz);
+    c.isFar = c.isFar ? d > 19 : d > 20;
+    var inView = wallFrustum.intersectsBox(c.box);
+    c.far.visible = inView && c.isFar; c.near.visible = inView && !c.isFar;
+  }
+}
 
 // Light comes in from the yard through the exit, and dimly through the gap we came in by.
 var exitPos = cellPos(EXIT), startPos = cellPos(START);
@@ -442,8 +481,9 @@ function sealEntrance() {
   mesh.frustumCulled = false; scene.add(mesh); sealPallets.push({ mesh: mesh, list: list, t: 0 });
   sound.thud();
 }
+var sealMtx = new THREE.Matrix4();
 function updateSeal(dt) {
-  var mtx = new THREE.Matrix4();
+  var mtx = sealMtx;
   sealPallets.forEach(function (s) {
     if (s.t >= 1) return;
     s.t = Math.min(1, s.t + dt * 1.8); var drop = 3.5 * (1 - s.t * s.t);
@@ -501,47 +541,66 @@ var sound = {
   resume: function () { if (this.ctx) this.ctx.resume().catch(function () {}); }
 };
 
-/* ── 조작 — PC는 WASD와 마우스, 휴대폰은 왼쪽 엄지가 닿은 곳에 스틱, 오른쪽은 시야 ── */
-var keys = {}, stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, x: 0, y: 0 }, mouseLook = false;
-var SENS = .0042;
+/* ── 조작 — PC는 WASD와 마우스, 휴대폰은 엄지가 닿은 곳에 스틱: 왼쪽은 이동, 오른쪽은 시야 ── */
+// The look stick works like the one on the main floor: hold it off centre and the view keeps turning that way.
+// Sensitivity and inverted axes come from the main floor's settings.
+var LOOK = { sens: .7, invX: false, invY: false };
+try { var savedSet = JSON.parse(localStorage.getItem('bluespot.set') || 'null'); if (savedSet) { LOOK.sens = savedSet.sens || .7; LOOK.invX = !!savedSet.invX; LOOK.invY = !!savedSet.invY; } } catch (e) {}
+var keys = {}, stick = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, look = { id: null, ox: 0, oy: 0, x: 0, y: 0, mouse: false };
 addEventListener('keydown', function (e) { keys[e.code] = true; sound.init(); });
 addEventListener('keyup', function (e) { keys[e.code] = false; });
 var cv = $('cv');
+function showPad(base, knob, x, y) { $(base).style.cssText = 'display:block;left:' + x + 'px;top:' + y + 'px'; $(knob).style.cssText = 'display:block;left:' + x + 'px;top:' + y + 'px'; }
+function hidePad(base, knob) { $(base).style.display = $(knob).style.display = 'none'; }
 cv.addEventListener('pointerdown', function (e) {
   sound.init();
   if (e.pointerType === 'mouse') {
     if (cv.requestPointerLock && document.pointerLockElement !== cv) { try { cv.requestPointerLock(); } catch (_) {} }
-    mouseLook = true; look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; return;
+    look.id = e.pointerId; look.mouse = true; look.ox = e.clientX; look.oy = e.clientY; return;
   }
   if (e.clientX < innerWidth * .5 && stick.id === null) {
     stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; stick.x = stick.y = 0;
-    $('stickBase').style.cssText = 'display:block;left:' + e.clientX + 'px;top:' + e.clientY + 'px';
-    $('stickKnob').style.cssText = 'display:block;left:' + e.clientX + 'px;top:' + e.clientY + 'px';
-  } else if (look.id === null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+    showPad('stickBase', 'stickKnob', e.clientX, e.clientY);
+  } else if (look.id === null) {
+    look.id = e.pointerId; look.mouse = false; look.ox = e.clientX; look.oy = e.clientY; look.x = look.y = 0;
+    showPad('lookBase', 'lookKnob', e.clientX, e.clientY);
+  }
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
 });
 cv.addEventListener('pointermove', function (e) {
-  if (document.pointerLockElement === cv && e.pointerType === 'mouse') { turn(e.movementX, e.movementY); return; }
+  if (document.pointerLockElement === cv && e.pointerType === 'mouse') { mouseTurn(e.movementX, e.movementY); return; }
   if (e.pointerId === stick.id) {
     var dx = e.clientX - stick.ox, dy = e.clientY - stick.oy, m = Math.hypot(dx, dy), R = 52;
     if (m > R) { dx *= R / m; dy *= R / m; }
     stick.x = dx / R; stick.y = dy / R;
     $('stickKnob').style.left = (stick.ox + dx) + 'px'; $('stickKnob').style.top = (stick.oy + dy) + 'px';
   } else if (e.pointerId === look.id) {
-    turn(e.clientX - look.x, e.clientY - look.y); look.x = e.clientX; look.y = e.clientY;
+    if (look.mouse) { mouseTurn(e.clientX - look.ox, e.clientY - look.oy); look.ox = e.clientX; look.oy = e.clientY; return; }
+    var lx = e.clientX - look.ox, ly = e.clientY - look.oy, lm = Math.hypot(lx, ly), LR = 62;
+    if (lm < 8) { lx = ly = 0; } else if (lm > LR) { lx *= LR / lm; ly *= LR / lm; }
+    look.x = lx / LR; look.y = ly / LR;
+    $('lookKnob').style.left = (look.ox + lx) + 'px'; $('lookKnob').style.top = (look.oy + ly) + 'px';
   }
 });
 function release(e) {
-  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('stickBase').style.display = $('stickKnob').style.display = 'none'; }
-  if (e.pointerId === look.id) { look.id = null; mouseLook = false; }
+  if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; hidePad('stickBase', 'stickKnob'); }
+  if (e.pointerId === look.id) { look.id = null; look.mouse = false; look.x = look.y = 0; hidePad('lookBase', 'lookKnob'); }
 }
-['pointerup', 'pointercancel'].forEach(function (n) { cv.addEventListener(n, release); });
-function turn(dx, dy) {
-  // Small drags turn gently; a long swipe still turns fast.
-  var k = function (v) { return Math.sign(v) * Math.pow(Math.abs(v), 1.12); };
-  player.yaw -= k(dx) * SENS; player.pitch = Math.max(-.7, Math.min(.55, player.pitch - k(dy) * SENS));
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (n) { cv.addEventListener(n, release); });
+function clampPitch(v) { return Math.max(-.7, Math.min(.55, v)); }
+function mouseTurn(dx, dy) {
+  player.yaw -= dx * .0016 * LOOK.sens * (LOOK.invX ? -1 : 1);
+  player.pitch = clampPitch(player.pitch - dy * .0013 * LOOK.sens * (LOOK.invY ? -1 : 1));
 }
-function releaseAll() { keys = {}; stick.id = look.id = null; stick.x = stick.y = 0; $('stickBase').style.display = $('stickKnob').style.display = 'none'; }
+function lookStep(dt) {
+  if (look.id === null || look.mouse) return;
+  player.yaw -= look.x * 1.45 * dt * LOOK.sens * (LOOK.invX ? -1 : 1);
+  player.pitch = clampPitch(player.pitch - look.y * 1.05 * dt * LOOK.sens * (LOOK.invY ? -1 : 1));
+}
+function releaseAll() {
+  keys = {}; stick.id = look.id = null; stick.x = stick.y = look.x = look.y = 0; look.mouse = false;
+  hidePad('stickBase', 'stickKnob'); hidePad('lookBase', 'lookKnob');
+}
 
 /* ── 진행 ── */
 var hintTimer = 0;
@@ -573,30 +632,44 @@ function sees(t) {
   for (var i = 1; i < steps; i++) { var k = i / steps; if (solid(t.x + (player.x - t.x) * k, t.z + (player.z - t.z) * k)) return false; }
   return true;
 }
+function lineClear(ax, az, bx, bz) {
+  // Nothing but open floor on the straight run between two points.
+  var d = Math.hypot(bx - ax, bz - az), steps = Math.max(1, Math.ceil(d / .2));
+  for (var i = 1; i < steps; i++) { var k = i / steps; if (solid(ax + (bx - ax) * k, az + (bz - az) * k)) return false; }
+  return true;
+}
 function updateTruck(t, i, dt) {
-  var here = cellOf(t.x, t.z);
-  if (sees(t)) { if (t.mode !== 'chase') { t.path = []; t.wait = 0; spotted(); } t.mode = 'chase'; t.lostT = 0; t.seen = cellOf(player.x, player.z); }
+  var here = cellOf(t.x, t.z), mine = cellOf(player.x, player.z);
+  if (sees(t)) { if (t.mode !== 'chase') { t.path = []; t.wait = 0; spotted(); } t.mode = 'chase'; t.lostT = 0; t.seen = mine; }
   else if (t.mode === 'chase') { t.lostT += dt; if (t.lostT > 4.5) { t.mode = 'patrol'; t.path = []; } }
-  if (t.wait > 0) { t.wait -= dt; t.speed = 0; }
+  // Close in: while it has you and nothing stands between, it drives straight at you, right into the corner you back into.
+  // With a pallet wall between, it goes round by the aisles instead of pressing against the wall.
+  var pd = Math.hypot(player.x - t.x, player.z - t.z), sameCell = here.x === mine.x && here.y === mine.y;
+  var direct = t.mode === 'chase' && t.lostT === 0 && (pd < 4.2 || sameCell) && !(t.noDirect > 0) && lineClear(t.x, t.z, player.x, player.z);
+  if (t.noDirect > 0) t.noDirect -= dt;
+  if (direct) {
+    t.wait = 0; t.path = []; t.repath = 0;
+    var want0 = Math.atan2(player.x - t.x, player.z - t.z), turn0 = ((want0 - t.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    t.dir += Math.max(-2.8 * dt, Math.min(2.8 * dt, turn0));
+    t.speed += (2.4 * (Math.abs(turn0) > .7 ? .35 : 1) - t.speed) * Math.min(1, dt * 2.4);
+    var ox = t.x, oz = t.z, nx = t.x + Math.sin(t.dir) * t.speed * dt, nz = t.z + Math.cos(t.dir) * t.speed * dt;
+    if (!blocked(nx, t.z, .42)) t.x = nx;
+    if (!blocked(t.x, nz, .42)) t.z = nz;
+    // Wedged on a corner: back to the aisles for a moment.
+    t.stuckT = Math.hypot(t.x - ox, t.z - oz) < t.speed * dt * .25 && Math.abs(turn0) < .7 ? (t.stuckT || 0) + dt : 0;
+    if (t.stuckT > .8) { t.stuckT = 0; t.noDirect = 1.2; }
+  } else if (t.wait > 0) { t.wait -= dt; t.speed = 0; }
   else {
     if (!t.path.length || (t.mode === 'chase' && t.repath <= 0)) {
       var goal = t.mode === 'chase' && t.seen ? t.seen : { x: Math.floor(rnd() * W), y: Math.floor(rnd() * H) };
       t.path = bfs(here, goal); t.repath = .8;
-      if (!t.path.length) { t.wait = t.mode === 'chase' ? .2 : 1 + rnd() * 2; }
+      // Already in the cell where it last saw you: look round from its centre.
+      if (!t.path.length && t.mode === 'chase') t.path = [here];
+      if (!t.path.length) { t.wait = 1 + rnd() * 2; }
     }
     t.repath -= dt;
     var target = t.path[0];
-    // Close in: once it has you in sight at short range, it drives straight at you instead of stopping at the cell centre.
-    var pd = Math.hypot(player.x - t.x, player.z - t.z);
-    if (t.mode === 'chase' && pd < 4.2 && sees(t)) target = { direct: true };
-    if (target && target.direct) {
-      var want0 = Math.atan2(player.x - t.x, player.z - t.z), turn0 = ((want0 - t.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      t.dir += Math.max(-2.8 * dt, Math.min(2.8 * dt, turn0));
-      t.speed += (2.4 * (Math.abs(turn0) > .7 ? .35 : 1) - t.speed) * Math.min(1, dt * 2.4);
-      var nx = t.x + Math.sin(t.dir) * t.speed * dt, nz = t.z + Math.cos(t.dir) * t.speed * dt;
-      if (!blocked(nx, t.z, .42)) t.x = nx;
-      if (!blocked(t.x, nz, .42)) t.z = nz;
-    } else if (target) {
+    if (target) {
       var p = cellPos(target), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
       if (d < .25) { t.path.shift(); }
       else {
@@ -661,6 +734,7 @@ function frame(now) {
     if (clockT > .6) { state = 'play'; hint('안에서 지게차가 다닙니다. 마주치면 도망치세요', 3200); setTimeout(function () { if (state === 'play') hint('출구는 들어온 반대편 · 파렛트 위로 새는 불빛 쪽', 3600); }, 3600); }
   }
   if (state === 'play') {
+    lookStep(dt);
     movePlayer(dt);
     if (!sealed) { sealT += dt; if (sealT > 2.6 || player.z < startPos.z - 1.5) sealEntrance(); }
     if (pda && !pdaTaken && Math.hypot(player.x - pda.g.position.x, player.z - pda.g.position.z) < .9) {
@@ -689,6 +763,7 @@ function frame(now) {
   if (chasing) redLevel = Math.max(redLevel, .32 + .2 * Math.sin(now / 160));
   updateLoafers(dt, now);
   $('red').style.opacity = state === 'caught' ? 1 : redLevel;
+  updateWallDetail();
   renderer.render(scene, camera);
 }
 function resize() {
