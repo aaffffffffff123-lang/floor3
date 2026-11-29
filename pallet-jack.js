@@ -55,7 +55,7 @@ window.createFloorJacks = function (env, seeds) {
     return geo;
   }
   const chassis=bake(body), tiller=bake(bar), jacks=[];
-  let active=null, mode='', speed=0, steering=0, phase=0, mounting=0, noiseAt=0;
+  let active=null, mode='', speed=0, steering=0, phase=0, mounting=0;
   const v=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
   const deltaAngle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
   function freeSpot(x,z,r) {
@@ -165,6 +165,7 @@ window.createFloorJacks = function (env, seeds) {
   function release(){
     if(!active)return;
     const j=active, p=j.root.position, yaw=j.root.rotation.y, wasRiding=mode==='ride';
+    env.rollSound(0);
     // Treat the vehicle as an obstacle again only after finding a free step-off point.
     if(wasRiding){
       for(const a of [Math.PI/2,-Math.PI/2,0,Math.PI,Math.PI/4,-Math.PI/4]){
@@ -175,8 +176,14 @@ window.createFloorJacks = function (env, seeds) {
     j.handle.rotation.set(0,0,0);j.root.remove(rider);
     rider.visible=pullArm.visible=false;active=null;mode='';speed=0;player.speed=player.noise=0;
   }
+  // The concrete texture has a joint every five metres. Each axle crosses separately.
+  function crossesJoint(x,z,yaw,p,newYaw,axle){
+    return Math.floor((x+axle*Math.sin(yaw))/5)!==Math.floor((p.x+axle*Math.sin(newYaw))/5) ||
+           Math.floor((z+axle*Math.cos(yaw))/5)!==Math.floor((p.z+axle*Math.cos(newYaw))/5);
+  }
   function swing(dt,mx,mz){
     const j=active, root=j.root, p=root.position;
+    const startX=p.x,startZ=p.z,startYaw=root.rotation.y;
     const mag=Math.min(1,Math.hypot(mx,mz)), forward=Math.max(0,-mz);
     mounting=Math.min(1,mounting+dt*3.8);
     if(mode==='pull'){
@@ -199,7 +206,7 @@ window.createFloorJacks = function (env, seeds) {
       poseArm(walkerArm,shoulder,elbow,grip);
     }else{
       // Forward kicks, back brakes, and left/right steer. Looking does not alter the fork heading.
-      const effort=forward>.08, old=phase;
+      const effort=forward>.08 && dt>0, old=phase;
       if(effort)phase+=dt*(4.8+forward*2.0);
       const kick=effort?Math.max(0,Math.sin(phase)):0;
       speed=Math.max(0,Math.min(5.4,speed+dt*(kick*7.7*forward-.65-speed*.16-Math.max(0,mz)*8)));
@@ -238,8 +245,9 @@ window.createFloorJacks = function (env, seeds) {
       camera.lookAt(p.x+Math.sin(camYaw)*.46,1.05+player.pitch*1.35,p.z+Math.cos(camYaw)*.46);
     }
     player.speed=speed;player.noise=speed>.5?.72:.1;player.safe=false;
-    noiseAt-=dt;
-    if(speed>.25&&noiseAt<=0){env.rollSound();noiseAt=.56/Math.max(.7,speed);}
+    env.rollSound(speed);
+    if(speed>.35 && (crossesJoint(startX,startZ,startYaw,p,root.rotation.y,.62) ||
+                     crossesJoint(startX,startZ,startYaw,p,root.rotation.y,-.68)))env.jointSound(speed);
   }
   let custodyLabel;
   function confiscate(j){

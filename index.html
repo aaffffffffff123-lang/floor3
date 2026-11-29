@@ -513,9 +513,9 @@ input[type=range]{width:140px}
 <div id="loading">창고 불 켜는 중…</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="pallet-jack.js?v=signal1"></script>
+<script src="pallet-jack.js?v=rollers2"></script>
 <script src="jack-recovery.js?v=signal1"></script>
-<script src="jack-spotters.js?v=whistle1"></script>
+<script src="jack-spotters.js?v=close2"></script>
 <script>
 (function () {
 'use strict';
@@ -727,6 +727,37 @@ var Snd = {
     s.connect(f).connect(g).connect(this.master);
     s.start(t, off); s.stop(t + dur + 0.02);
   },
+  rollJack: function (speed) {
+    if (!this.ctx || !this.master) return;
+    var roll = this.jackRoll, t = this.ctx.currentTime;
+    if (speed < .08) {
+      if (roll) {
+        roll.gain.gain.cancelScheduledValues(t);
+        roll.gain.gain.setTargetAtTime(0, t, .012);
+        roll.source.stop(t + .05);
+        this.jackRoll = null;
+      }
+      return;
+    }
+    if (!roll) {
+      this.makeNoise();
+      var source = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter();
+      var gain = this.ctx.createGain();
+      source.buffer = this.noiseBuf; source.loop = true;
+      filter.type = 'bandpass'; filter.Q.value = .85;
+      gain.gain.value = 0;
+      source.connect(filter); filter.connect(gain); gain.connect(this.master);
+      source.onended = function () { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+      this.jackRoll = roll = {source:source, filter:filter, gain:gain, speed:-1};
+      source.start();
+    }
+    if (Math.abs(speed - roll.speed) < .06) return;
+    roll.speed = speed;
+    var pace = Math.min(1, speed / 5.4);
+    roll.source.playbackRate.setTargetAtTime(.35 + pace, t, .045);
+    roll.filter.frequency.setTargetAtTime(200 + 550 * pace, t, .045);
+    roll.gain.gain.setTargetAtTime(.09 + .26 * pace, t, .03);
+  },
   wheel: function () {
     var now = performance.now();
     if (now - this.wheelAt < 320) return;
@@ -736,7 +767,7 @@ var Snd = {
        this.noise(0.17 + r * 0.07, 900 + r * 700, 0.055 + r * 0.025);
     if (r < 0.35) {                       // 가끔 한 번 더 튑니다
       var self = this;
-            setTimeout(function () { self.noise(0.1, 1500, 0.03); }, 95 + r * 90);
+            setTimeout(function () { if (cart.g.visible && !cart.parked && !jackFleet.active && playable()) self.noise(0.1, 1500, 0.03); }, 95 + r * 90);
     }
   },
   startHum: function () {
@@ -3548,7 +3579,7 @@ function makePerson(x, z, rank) {
   var right = workerArm(trunk, cloth, reflective, 1, true, vest);
   g.position.set(x, 0, z); scene.add(g);
   return { g: g, trunk: trunk, legs: legs, left: left, right: right, x: x, z: z,
-    rank: rank, active: false, glow: 0, node: null, path: [], step: 0, gait: 0, run: 0, postYaw: 0 };
+    rank: rank, active: false, glow: 0, node: null, path: [], step: 0, gait: 0, run: 0, post: {x:x,z:z} };
 }
 
 function poseWorkerStride(m, distance, dt) {
@@ -4522,6 +4553,7 @@ function endRun(kind) {
 
 function cleared() {
   if (state !== 'play') return;
+  Snd.rollJack(0);
   resetPda();
   state = 'over';
   $('pickCue').classList.remove('on'); $('pickReticle').classList.remove('on');
@@ -5497,7 +5529,7 @@ function updateSpotters(dt) {
     var point = near && tgt && !stop && !s.returning && jackFleet.mode!=='ride';
     s.glow += ((stop || point ? 1 : 0) - s.glow) * Math.min(1, dt * 8);
     if (!enforcing && !s.returning) {
-      var ay = point ? Math.atan2(tgt.x - s.x, tgt.z - s.z) : s.postYaw + Math.sin(elapsed * .38 + i) * .44;
+      var ay = point ? Math.atan2(tgt.x - s.x, tgt.z - s.z) : Math.atan2(player.x - s.x, player.z - s.z);
       var da = ay - s.g.rotation.y;
       s.g.rotation.y += Math.atan2(Math.sin(da),Math.cos(da)) * (1 - Math.exp(-4 * dt));
       if (s.gait > .0001) poseWorkerStride(s,0,dt);
@@ -6041,7 +6073,6 @@ function resetRun() {
   }
   spotters.push(makePerson(AISLE_X[4], CROSS_Z[1], 'senior'));
   spotters.push(makePerson(AISLE_X[9], CROSS_Z[3], 'senior'));
-  spotters[1].postYaw=spotters[1].g.rotation.y=Math.PI;
   // 피킹 랙 사이 로봇은 지게차보다 조금 많게, 바깥에는 길 잃은 로봇 몇 대.
   spawnRobots(C.truck + 2, 4);
 
@@ -6095,6 +6126,7 @@ function setPaused(on, menu) {
   $('pausePanel').hidden = !on || settingsOpen;
   $('opts').classList.toggle('hide', !settingsOpen);
   if (on) {
+    Snd.rollJack(0);
     try { resetPads(); } catch (e) {}
     if (Snd.ctx) Snd.ctx.suspend().catch(function () {});
   } else {
@@ -6118,7 +6150,7 @@ function start() {
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: false });
   $('cv').addEventListener('webglcontextlost', function (e) {
-    e.preventDefault(); glLost = true; clearTimeout(glTimer);
+    e.preventDefault(); glLost = true; Snd.rollJack(0); clearTimeout(glTimer);
     glTimer = setTimeout(function () { if (glLost && !document.hidden) $('glReload').hidden = false; }, 3000);
   });
   $('cv').addEventListener('webglcontextrestored', function () {
@@ -6155,7 +6187,12 @@ function init() {
     scene:scene, camera:camera, player:player, boxPart:boxPart, wheelPart:wheelPart,
     tubePart:tubePart, mergeParts:mergeParts, hitsBox:hitsBox, walk:movePlayer,
     blocked:function(x,z,r){return hitsBox(x,z,r)||robotBlocks(x,z)||blockedByDebris(x,z);},
-    kickSound:function(){Snd.noise(.06,560,.055);}, rollSound:function(){Snd.wheel();}
+    kickSound:function(){Snd.noise(.11,1150,.14);Snd.tone(85,.06,.10,'sine');},
+    rollSound:function(speed){Snd.rollJack(speed);},
+    jointSound:function(speed){
+      var level=.045+.065*Math.min(1,speed/5.4);
+      Snd.noise(.032,1250,level);Snd.tone(140,.033,level,'sine');
+    }
   },jackSeeds);
   jackShift = createJackRecovery(scene,jackFleet,hitsBox,AISLE_X[Math.floor(AISLE_X.length/2)]);
   jackWatch = createJackSpotterWatch({
