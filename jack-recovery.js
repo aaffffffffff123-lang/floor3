@@ -36,7 +36,7 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
     return active;
   }
   function canReturn(j) {
-    if(!active||!j||j.returned||count>=goal)return false;
+    if(!active||!j||j.returned||j.heldFor>0||count>=goal)return false;
     const p=j.root.position;
     return Math.abs(p.x-bay.position.x)<=2.55 && Math.abs(p.z-bay.position.z)<=1.8;
   }
@@ -59,7 +59,7 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
     if(fleet.active)return bay;
     let best=null,dist=Infinity;
     for(const j of fleet.jacks) {
-      if(j.returned)continue;
+      if(j.returned||j.heldFor>0)continue;
       const p=j.root.position,d=Math.hypot(p.x-player.x,p.z-player.z);
       if(d<dist){dist=d;best=j.root;}
     }
@@ -67,7 +67,10 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
   }
   function guide(player,bearing,label) {
     const target=destination(player);
-    if(!target)return;
+    if(!target){
+      bearing.style.visibility='hidden';label.textContent='보관 해제 대기';return;
+    }
+    bearing.style.visibility='';
     const p=target.position,dx=p.x-player.x,dz=p.z-player.z;
     bearing.style.transform='rotate('+(Math.atan2(dx,-dz)+player.yaw)+'rad)';
     const name=fleet.active?'반납 구역':'빈 자키';

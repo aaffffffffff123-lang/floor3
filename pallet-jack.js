@@ -73,7 +73,7 @@ window.createFloorJacks = function (env, seeds) {
     root.add(new T.Mesh(chassis,vertexMat));
     handle.position.set(0,.66,.52); handle.add(new T.Mesh(tiller,vertexMat)); root.add(handle);
     root.position.set(x,0,z);root.rotation.y=seed.ry;scene.add(root);
-    jacks.push({root,handle,home:root.position.clone(),yaw:seed.ry,returned:false});
+    jacks.push({root,handle,home:root.position.clone(),yaw:seed.ry,returned:false,heldFor:0,rideBanned:false});
   }
 
   // A single articulated worker is shared by all vehicles. Hands are solved from the moving grip.
@@ -120,7 +120,7 @@ window.createFloorJacks = function (env, seeds) {
   function closeTo(x,z,max=2.15) {
     let best=null;
     for(const j of jacks){
-      if(j.returned)continue;
+      if(j.returned || j.heldFor>0)continue;
       const p=j.root.position,d=Math.hypot(x-p.x,z-p.z);
       if(d<max){best=j;max=d;}
     }
@@ -144,7 +144,7 @@ window.createFloorJacks = function (env, seeds) {
     return true;
   }
   function enter(j,how){
-    if(!j||j.returned)return false;
+    if(!j||j.returned||j.heldFor>0||(how==='ride'&&j.rideBanned))return false;
     const p=j.root.position;
     if(how==='pull'){
       const dx=player.x-p.x,dz=player.z-p.z;
@@ -241,8 +241,27 @@ window.createFloorJacks = function (env, seeds) {
     noiseAt-=dt;
     if(speed>.25&&noiseAt<=0){env.rollSound();noiseAt=.56/Math.max(.7,speed);}
   }
-  function reset(){
-    release();jacks.forEach(j=>{j.root.position.copy(j.home);j.root.rotation.y=j.yaw;j.returned=false;});
+  let custodyLabel;
+  function confiscate(j){
+    if(active===j)release();
+    j.heldFor=30;j.rideBanned=true;
+    if(!j.tag){
+      if(!custodyLabel){
+        const cv=document.createElement('canvas');cv.width=256;cv.height=96;
+        const ctx=cv.getContext('2d');ctx.fillStyle='#f4c55b';ctx.fillRect(0,0,256,96);
+        ctx.fillStyle='#332513';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText('탑승 금지',128,66);
+        custodyLabel=new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),side:T.DoubleSide});
+      }
+      j.tag=new T.Mesh(new T.PlaneGeometry(.28,.105),custodyLabel);
+      j.tag.position.set(0,.48,.078);j.handle.add(j.tag);
+    }
+    j.tag.visible=true;
   }
-  return {jacks,closeTo,blocks,enter,release,update:swing,reset,get active(){return active;},get mode(){return mode;}};
+  function tickCustody(dt){
+    for(const j of jacks)if(j.heldFor>0)j.heldFor=Math.max(0,j.heldFor-dt);
+  }
+  function reset(){
+    release();jacks.forEach(j=>{j.root.position.copy(j.home);j.root.rotation.y=j.yaw;j.returned=false;j.heldFor=0;j.rideBanned=false;if(j.tag)j.tag.visible=false;});
+  }
+  return {jacks,closeTo,blocks,enter,release,confiscate,tickCustody,update:swing,reset,get active(){return active;},get mode(){return mode;}};
 };

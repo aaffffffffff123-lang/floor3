@@ -323,6 +323,7 @@ input[type=range]{width:140px}
 #dispatchLine{position:fixed;bottom:19%;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;padding:.6em 1em;background:#101212e8;border-left:3px solid #dcb36e;color:#fff;font:bold clamp(17px,3vw,25px)/1.45 'Gothic A1',sans-serif;text-align:center}
 #yardGuide{position:absolute;top:calc(42px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);align-items:center;gap:8px;white-space:nowrap;background:#161b19da;border-bottom:2px solid #c4a163;padding:5px 9px;font:13px 'Nanum Gothic Coding',monospace;color:#f4e7cb}
 #yardGuide:not([hidden]){display:flex}#yardBearing{display:inline-block;font:700 19px/1 sans-serif;color:#f0c374}
+#jackCall{position:absolute;z-index:2;top:calc(77px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:85vw;padding:7px 12px;background:#241c14ed;border-left:3px solid #f7bc56;color:#ffdda1;font:700 15px/1.4 sans-serif;text-align:center;pointer-events:none}
 #jackActions{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:7px;pointer-events:none}
 #jackActions[hidden],#jackActions button[hidden],body.pdaup #jackActions{display:none}
 #jackActions button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:84px;min-height:46px;padding:7px 12px;white-space:nowrap;background:#28271eed;border:1px solid #b29d62;border-radius:7px;color:#ffdda1;font:700 14px sans-serif;pointer-events:auto;touch-action:manipulation}
@@ -362,6 +363,7 @@ input[type=range]{width:140px}
 <div id="pa"></div>
   <div id="hint"></div>
   <div id="dispatchLine" role="status" hidden></div>
+  <div id="jackCall" role="status" hidden></div>
   <div id="yardGuide" hidden><i id="yardBearing" aria-hidden="true">↑</i><span id="yardText"></span></div>
   <span id="pickCue">선반 칸을 탭</span><span id="pickReticle" aria-hidden="true"></span>
   <div id="burn"></div>
@@ -496,7 +498,7 @@ input[type=range]{width:140px}
     <div class="row"><span>상하 반전<small>내리면 위를 봅니다</small></span><div class="sw" id="swY"></div></div>
     <div class="row"><span>시야 감도<small id="sensVal">보통</small></span><input type="range" id="sens" min="30" max="180" value="70"></div>
     <div class="row"><span>화면 밝기<small id="brVal">기본</small></span><input type="range" id="br" min="60" max="260" value="100"></div>
-    <div class="row"><span>전체화면<small id="fsInfo">—</small></span><div class="sw" id="swFs"></div></div>
+    <div class="row"><span>자동 전체화면<small id="fsInfo">—</small></span><button type="button" class="sw" id="swFs" role="switch" aria-label="자동 전체화면" aria-describedby="fsInfo" aria-checked="false"></button></div>
 
         <div class="row"><span>소리 크기<small id="volVal">보통</small></span><input type="range" id="vol" min="0" max="120" value="55"></div>
 
@@ -511,8 +513,9 @@ input[type=range]{width:140px}
 <div id="loading">창고 불 켜는 중…</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="pallet-jack.js"></script>
-<script src="jack-recovery.js"></script>
+<script src="pallet-jack.js?v=signal1"></script>
+<script src="jack-recovery.js?v=signal1"></script>
+<script src="jack-spotters.js?v=signal1"></script>
 <script>
 (function () {
 'use strict';
@@ -594,7 +597,7 @@ var cart = { x: 0, z: -80, dir: Math.PI, g: null, recovery: null };
 var trucks = [], spotters = [], manager = null;
 var order = null, dropZone = null, rail = null, labelPool = [];
 var AGGR = 1;   // 일차가 오르면 지게차가 사나워집니다
-var jackFleet, jackShift, jackSeeds = [];
+var jackFleet, jackShift, jackWatch, jackSeeds = [];
 var firstShift = location.hash.indexOf('#paji-')===0 ? 'picking' :
   (new URLSearchParams(location.search).get('shift')==='jack-recovery' ? 'recovery' : null);
 var shipping = false;
@@ -3515,10 +3518,10 @@ function makePerson(x, z, rank) {
   var right = workerArm(trunk, cloth, reflective, 1, true, vest);
   g.position.set(x, 0, z); scene.add(g);
   return { g: g, trunk: trunk, legs: legs, left: left, right: right, x: x, z: z,
-    rank: rank, active: false, glow: 0, node: null, path: [], step: 0, gait: 0 };
+    rank: rank, active: false, glow: 0, node: null, path: [], step: 0, gait: 0, run: 0, postYaw: 0 };
 }
 
-function poseManagerWalk(m, distance, dt) {
+function poseWorkerStride(m, distance, dt) {
   var speed = dt > 0 ? distance / dt : 0;
   m.gait += (Math.min(1, speed / 1.45) - m.gait) * (1 - Math.exp(-9 * dt));
   var run = Math.min(1,Math.max(0,(speed-2.6)/2.6));
@@ -3541,6 +3544,9 @@ function poseManagerWalk(m, distance, dt) {
     leg.hip.rotation.x = tilt; leg.knee.rotation.x = bend;
     leg.ankle.rotation.x = -tilt - bend;
   });
+}
+function poseManagerWalk(m, distance, dt) {
+  poseWorkerStride(m, distance, dt);
   var counter = Math.cos(m.step) * (.36+.23*m.run) * m.gait;
   m.gesture += ((m.addressing ? 1 : 0) - m.gesture) * (1 - Math.exp(-6 * dt));
   var palm = m.gesture, rest = 1 - palm;
@@ -4117,13 +4123,14 @@ function movePlayer(dx, dz) {
  * 설정 · 입력
  * ══════════════════════════════════════════════════════════ */
 var SET = { invX: false, invY: false, sens: 0.7, follow: false, soft: false, bob: false,
-            tts: true, br: 1, vol: 0.55, fs: true, voiceName: '' };
+            tts: true, br: 1, vol: 0.55, autoFullscreen: false, voiceName: '' };
 try {
   var sv = JSON.parse(localStorage.getItem('bluespot.set') || 'null');
   if (sv) SET = { invX: !!sv.invX, invY: !!sv.invY, sens: sv.sens || 0.7, br: sv.br || 1,
                   voiceName: sv.voiceName || '',
                   vol: (sv.vol === undefined ? 0.55 : Number(sv.vol)),
-                  fs: (sv.fs === undefined ? true : !!sv.fs),
+                  // 예전 fs 값에는 자동으로 저장된 기본값도 포함되어 있다.
+                  autoFullscreen: sv.autoFullscreen === true,
                   follow: !!sv.follow, soft: !!sv.soft, bob: !!sv.bob, tts: sv.tts !== false };
 } catch (e) {}
 
@@ -4312,15 +4319,17 @@ function jackAction(rideButton) {
   if (!jackAvailable()) return false;
   var current=jackFleet.active, unit=current || jackFleet.closeTo(player.x,player.z);
   if (!unit) return false;
-  if (current && !rideButton && jackShift.canReturn(current)) {
+  if (current && !rideButton && jackShift.canReturn(current) && !jackWatch.pursuing(current)) {
+    jackWatch.releaseDuringWarning(current);
     jackShift.receive(current,player);
     Snd.tone(860,.09,.12,'sine');renderPda();
     if (jackShift.count===jackShift.goal) cleared();
     else hint('반납 완료 · '+jackShift.count+' / '+jackShift.goal,1500);
   } else if (current && (!rideButton || jackFleet.mode==='ride')) {
     jackFleet.release();
-    hint('자키를 세웠습니다',850);
+    if (!jackWatch.releaseDuringWarning(current)) hint('자키를 세웠습니다',850);
   } else {
+    if (rideButton && unit.rideBanned) {hint('이 자키는 오늘 끌고만 갈 수 있습니다',1600);return true;}
     if (!jackFleet.enter(unit,rideButton?'ride':'pull')) {hint('손잡이 옆으로 조금 비켜서세요',1200);return true;}
     leaveCart();
     hint(rideButton ? (finePointer?'W 전진 · A/D 조향 · S 제동':'이동 스틱 ↑ 발 구르기 · ← → 조향 · ↓ 제동') : '이동해서 끌기',2400);
@@ -4329,10 +4338,12 @@ function jackAction(rideButton) {
 }
 function paintJackActions() {
   var current=jackFleet.active, panel=$('jackActions');
-  var visible=jackAvailable() && !!(current || jackFleet.closeTo(player.x,player.z));
+  var unit=jackAvailable() && (current || jackFleet.closeTo(player.x,player.z));
+  var visible=!!unit;
   panel.hidden=!visible;
   if (!visible)return;
-  var work=$('jackWork'), ride=$('jackRide'), dock=jackShift.canReturn(current), aboard=jackFleet.mode==='ride';
+  var work=$('jackWork'), ride=$('jackRide'), dock=jackShift.canReturn(current) && !jackWatch.pursuing(current), aboard=jackFleet.mode==='ride';
+  ride.hidden=unit.rideBanned;
   work.hidden=aboard&&!dock;
   var action=dock?'반납':current?'놓기':'끌기', mount=aboard?'내리기':'자키 타기';
   if(work.firstChild.textContent!==action)work.firstChild.textContent=action;
@@ -5451,14 +5462,17 @@ var signalTurn = new THREE.Quaternion();
 function updateSpotters(dt) {
   var tgt = order && !order.done ? order.items[order.cur] : null;
   for (var i = 0; i < spotters.length; i++) {
-    var s = spotters[i], stop = s.active;
+    var s = spotters[i], enforcing = jackWatch.directing(s), stop = s.active || enforcing;
     var near = Math.hypot(s.x - player.x, s.z - player.z) < 7;
-    var point = near && tgt && !stop;
+    var point = near && tgt && !stop && !s.returning && jackFleet.mode!=='ride';
     s.glow += ((stop || point ? 1 : 0) - s.glow) * Math.min(1, dt * 8);
-    var ay = point ? Math.atan2(tgt.x - s.x, tgt.z - s.z)
-                   : Math.atan2(player.x - s.x, player.z - s.z);
-    var da = ((ay - s.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    s.g.rotation.y += da * (1 - Math.exp(-4 * dt));
+    if (!enforcing && !s.returning) {
+      var ay = point ? Math.atan2(tgt.x - s.x, tgt.z - s.z) : s.postYaw + Math.sin(elapsed * .38 + i) * .44;
+      var da = ay - s.g.rotation.y;
+      s.g.rotation.y += Math.atan2(Math.sin(da),Math.cos(da)) * (1 - Math.exp(-4 * dt));
+      if (s.gait > .0001) poseWorkerStride(s,0,dt);
+    }
+    s.left.shoulder.rotation.x = -.06 - Math.cos(s.step) * .39 * s.gait;
     if (stop) {
       // An upright wand holds the truck. An outstretched wand indicates the bay.
       signalAim.set(.27, 1, .22);
@@ -5536,6 +5550,7 @@ function tick() {
   if (glLost) return;
   var dt = Math.min(clock.getDelta(), 0.05);
   if (paused) { renderer.render(scene, camera); return; }
+  if (state !== 'play' || shipAnim) jackWatch.cancel();
   if (state === 'paji') return;
   if (state === 'maze') { if (!assignment && !leftDesk && !mazePaused) elapsed += dt; return; }
   if (state === 'intro') titleScene(dt);
@@ -5551,6 +5566,8 @@ function tick() {
     for (var i = 0; i < trucks.length; i++) nearest = Math.min(nearest, updateTruck(trucks[i], dt));
     updateRobots(dt);
     if(state!=='play')return;
+    jackFleet.tickCustody(dt);
+    jackWatch.update(dt,spotters,player,jackFleet);
     updateSpotters(dt);
     updateLabels();
     updateFactory(dt);
@@ -5939,7 +5956,7 @@ function updateRobots(dt) {
 }
 
 function resetRun() {
-  jackFleet.reset();$('jackActions').hidden=true;$('yardGuide').hidden=true;
+  jackWatch.cancel();jackFleet.reset();$('jackActions').hidden=true;$('yardGuide').hidden=true;
   jackShift.begin(DAY,firstShift);firstShift=null;
   $('pdaTitle').textContent=jackShift.active?'자키 회수 지시':'피킹 리스트';
   paused = false; $('pausePanel').hidden = true;
@@ -5994,6 +6011,15 @@ function resetRun() {
   }
   spotters.push(makePerson(AISLE_X[4], CROSS_Z[1], 'senior'));
   spotters.push(makePerson(AISLE_X[9], CROSS_Z[3], 'senior'));
+  spotters[1].postYaw=spotters[1].g.rotation.y=Math.PI;
+  var post=jackShift.bay.position;
+  for (var offset of [[-5,0],[5,0],[-4,2],[4,2],[0,4]]) {
+    var px=post.x+offset[0], pz=post.z+offset[1];
+    if (hitsBox(px,pz,.6) || (pajiGate && Math.hypot(px-pajiGate.x,pz-pajiGate.z)<2)) continue;
+    var guard=makePerson(px,pz,'senior');
+    guard.postYaw=guard.g.rotation.y=Math.PI;
+    spotters.push(guard);break;
+  }
   // 피킹 랙 사이 로봇은 지게차보다 조금 많게, 바깥에는 길 잃은 로봇 몇 대.
   spawnRobots(C.truck + 2, 4);
 
@@ -6110,6 +6136,15 @@ function init() {
     kickSound:function(){Snd.noise(.06,560,.055);}, rollSound:function(){Snd.wheel();}
   },jackSeeds);
   jackShift = createJackRecovery(scene,jackFleet,hitsBox,AISLE_X[Math.floor(AISLE_X.length/2)]);
+  jackWatch = createJackSpotterWatch({
+    banner:$('jackCall'),hint:hint,obstructed:segBlocked,stride:poseWorkerStride,
+    walkable:function(x,z){
+      return !hitsBox(x,z,.27) && !blockedByDebris(x,z) && !robotBlocks(x,z) &&
+        !trucks.some(function(t){return Math.hypot(x-t.x,z-t.z)<1.25;}) &&
+        !parked.some(function(t){return Math.hypot(x-t.x,z-t.z)<1.25;});
+    },
+    whistle:function(){resetPda();Snd.tone(2210,.28,.14,'sine');Snd.tone(2370,.21,.065,'sine');}
+  });
   buildLampPool();
   buildRackGlow();
   buildParked();
@@ -6212,13 +6247,6 @@ function init() {
 (function () {
   var root = document.documentElement;
 
-  // 위쪽 SET 로더는 이 항목을 모릅니다. 저장된 값을 여기서 다시 읽습니다.
-  if (SET.fs === undefined) {
-    var saved = null;
-    try { saved = JSON.parse(localStorage.getItem('bluespot.set') || 'null'); } catch (e) {}
-    SET.fs = (saved && saved.fs !== undefined) ? !!saved.fs : true;
-  }
-
   function can() { return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); }
   function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 
@@ -6242,11 +6270,13 @@ function init() {
     var sw = $('swFs'), info = $('fsInfo');
     if (!sw) return;
     var ok = can();
-    sw.classList.toggle('on', ok && !!SET.fs);
+    sw.classList.toggle('on', ok && !!SET.autoFullscreen);
+    sw.setAttribute('aria-checked', String(ok && SET.autoFullscreen));
+    sw.disabled = !ok;
     sw.style.opacity = ok ? '1' : '0.35';
     if (info) {
       info.textContent = ok
-        ? (SET.fs ? '근무를 시작할 때 전체화면으로 들어갑니다' : '주소창이 그대로 보입니다')
+        ? (SET.autoFullscreen ? '근무를 시작할 때 전체화면으로 들어갑니다' : '브라우저 화면으로 시작합니다')
         : '이 브라우저에서는 쓸 수 없습니다';
     }
   }
@@ -6255,9 +6285,9 @@ function init() {
   if (swEl) {
     swEl.addEventListener('click', function () {
       if (!can()) return;
-      SET.fs = !SET.fs;
+      SET.autoFullscreen = !SET.autoFullscreen;
       saveSet();
-      if (SET.fs) enter(); else exit();
+      if (SET.autoFullscreen) enter(); else exit();
       paint();
     });
   }
@@ -6265,12 +6295,12 @@ function init() {
   // 근무가 시작되는 지점들 — 전부 사용자가 방금 누른 직후입니다
   ['startBtn', 'noteGo'].forEach(function (id) {
     var el = $(id);
-    if (el) el.addEventListener('click', function () { if (SET.fs) enter(); }, true);
+    if (el) el.addEventListener('click', function () { if (SET.autoFullscreen) enter(); }, true);
   });
   var send = $('smsSend');
   if (send) {
     send.addEventListener('click', function () {
-      if (SET.fs && padVal === '1') enter();
+      if (SET.autoFullscreen && padVal === '1') enter();
     }, true);
   }
 
