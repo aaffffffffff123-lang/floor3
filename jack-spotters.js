@@ -2,6 +2,7 @@
 window.createJackSpotterWatch = function (env) {
   'use strict';
   let witness=null, jack=null, stage='', grace=0, blind=0, lastX=0, lastZ=0, scan=0;
+  let warningNumber=0;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   function face(s,x,z,dt){
     const yaw=Math.atan2(x-s.x,z-s.z);
@@ -66,7 +67,10 @@ window.createJackSpotterWatch = function (env) {
       if(!s.returning)s.trail=[{x:s.x,z:s.z}];
       s.returning=false;s.stuck=0;witness=s;jack=fleet.active;stage='warning';
       lastX=player.x;lastZ=player.z;grace=2.5;blind=0;
-      env.whistle();notice('삐익!　자키에서 내리세요');return;
+      const number=++warningNumber;
+      notice('삐익!　자키에서 내리세요');
+      env.whistle(()=>number===warningNumber && stage==='warning' && fleet.mode==='ride' && fleet.active===jack);
+      return;
     }
     const p=jack.root.position,s=witness;
     if(jack.returned){cancel();return;}

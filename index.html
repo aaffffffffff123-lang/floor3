@@ -515,7 +515,7 @@ input[type=range]{width:140px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="pallet-jack.js?v=signal1"></script>
 <script src="jack-recovery.js?v=signal1"></script>
-<script src="jack-spotters.js?v=signal1"></script>
+<script src="jack-spotters.js?v=whistle1"></script>
 <script>
 (function () {
 'use strict';
@@ -643,7 +643,37 @@ var Snd = {
       shelf.connect(this.vol);
       this.vol.connect(lim);
       lim.connect(this.ctx.destination);
+      this.loadWhistle();
     } catch (e) {}
+  },
+  // SpliceSound, "Referee whistle blow, gymnasium" (CC0), freesound.org/s/218318/.
+  // One half-second blast, converted to mono PCM WAV.
+  whistleClip: null,
+  loadWhistle: function () {
+    if (!this.whistleClip) {
+      var self = this;
+      this.whistleClip = fetch('audio/signaler-whistle.wav')
+        .then(function (r) {
+          if (!r.ok) throw new Error('Whistle unavailable');
+          return r.arrayBuffer();
+        })
+        .then(function (bytes) { return self.ctx.decodeAudioData(bytes); })
+        .catch(function () { self.whistleClip = null; return null; });
+    }
+    return this.whistleClip;
+  },
+  playWhistle: function (stillWarning) {
+    if (!this.ctx || !this.master) return;
+    var self = this;
+    this.loadWhistle().then(function (clip) {
+      if (!clip || !stillWarning() || self.ctx.state !== 'running' || paused || document.hidden) return;
+      var source = self.ctx.createBufferSource(), gain = self.ctx.createGain();
+      source.buffer = clip;
+      gain.gain.value = .36;
+      source.connect(gain); gain.connect(self.master);
+      source.onended = function () { source.disconnect(); gain.disconnect(); };
+      source.start();
+    });
   },
   setVol: function (v) { if (this.vol) this.vol.gain.value = v; },
   beep: function (pan, vol, freq) {
@@ -6135,7 +6165,7 @@ function init() {
         !trucks.some(function(t){return Math.hypot(x-t.x,z-t.z)<1.25;}) &&
         !parked.some(function(t){return Math.hypot(x-t.x,z-t.z)<1.25;});
     },
-    whistle:function(){resetPda();Snd.tone(2210,.28,.14,'sine');Snd.tone(2370,.21,.065,'sine');}
+    whistle:function(stillWarning){resetPda();Snd.playWhistle(stillWarning);}
   });
   buildLampPool();
   buildRackGlow();
