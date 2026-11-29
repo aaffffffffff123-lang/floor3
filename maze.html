@@ -218,7 +218,7 @@ var shaftTex = canvasTex(64, 256, function (g, w, h) {
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = s; g.fillRect(0, 0, w, h);
 });
 var shafts = [];
-[[4.5, 18, 1], [8, 26, .6], [14, 30, .3]].forEach(function (v) {
+[[5, 22, 1], [9, 30, .75], [16, 34, .4]].forEach(function (v) {
   var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: shaftTex, color: 0xd8e6f6, transparent: true, opacity: v[2], blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   m.scale.set(v[0], v[1], 1); m.position.set(exitPos.x, 2.6 + v[1] / 2, exitZ - 2.2); scene.add(m); shafts.push(m);
 });
@@ -227,29 +227,84 @@ skyGlow.scale.set(20, 11, 1); skyGlow.position.set(exitPos.x, 7.5, exitZ - 3); s
 
 /* ── 노가리 까는 사람 — 막다른 구석에 앉아 휴대폰만 봅니다 ── */
 var loafers = [];
+var workerShapes;
+function workerJoint(parent, x, y, z) {
+  var joint = new THREE.Group();
+  joint.position.set(x, y, z); parent.add(joint);
+  return joint;
+}
+function workerPart(parent, material, build) {
+  if (!workerShapes) workerShapes = {
+    box: new THREE.BoxGeometry(1, 1, 1),
+    drum: new THREE.CylinderGeometry(.5, .5, 1, 10, 1),
+    jacket: new THREE.CylinderGeometry(.50, .43, 1, 8, 1),
+    dome: new THREE.SphereGeometry(.5, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2)
+  };
+  var positions = [], normals = [], colors = [];
+  var shapeMatrix = new THREE.Matrix4(), normMatrix = new THREE.Matrix3();
+  var point = new THREE.Vector3(), normal = new THREE.Vector3(), size = new THREE.Vector3();
+  var tint = new THREE.Color(), rot = new THREE.Euler(), q = new THREE.Quaternion();
+  function add(kind, color, x, y, z, width, height, depth, rx, ry, rz) {
+    var geo = workerShapes[kind], pos = geo.attributes.position, nor = geo.attributes.normal;
+    tint.setHex(color); rot.set(rx || 0, ry || 0, rz || 0);
+    shapeMatrix.compose(point.set(x, y, z), q.setFromEuler(rot), size.set(width, height, depth));
+    normMatrix.getNormalMatrix(shapeMatrix);
+    for (var i = 0; i < geo.index.count; i++) {
+      var j = geo.index.getX(i);
+      point.fromBufferAttribute(pos, j).applyMatrix4(shapeMatrix);
+      normal.fromBufferAttribute(nor, j).applyNormalMatrix(normMatrix);
+      positions.push(point.x, point.y, point.z); normals.push(normal.x, normal.y, normal.z);
+      colors.push(tint.r, tint.g, tint.b);
+    }
+  }
+  build(add);
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  var mesh = new THREE.Mesh(geo, material); parent.add(mesh);
+  return mesh;
+}
+// Same worker as the one squatting in the yards of the main floor: on a carton, head down over a phone.
 function makeLoafer(x, z, yaw) {
-  var g = new THREE.Group(), L = function (c, e) { return new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 }); };
-  function part(geo, m, px, py, pz, parent) { var o = new THREE.Mesh(geo, m); o.position.set(px, py, pz); (parent || g).add(o); return o; }
-  var B = function (w, h, d) { return new THREE.BoxGeometry(w, h, d); };
-  var seat = L(0x7a2233), coat = L(0x2a2e33), pants = L(0x1e2226), skin = L(0xc9a48a, 0x1a120c), hair = L(0x141414);
-  // a short stack of pallets to sit on
-  for (var k = 0; k < 3; k++) part(B(1.08, .14, 1.08), seat, 0, .07 + k * .15, -.1);
-  part(B(.36, .16, .44), pants, 0, .53, .02);                                   // thighs
-  [-1, 1].forEach(function (sx) { part(B(.13, .44, .14), pants, sx * .1, .3, .27); part(B(.13, .08, .22), L(0x111111), sx * .1, .05, .31); });
-  var torso = new THREE.Group(); torso.position.set(0, .62, -.08); g.add(torso);
-  part(B(.4, .5, .24), coat, 0, .25, 0, torso);
-  var head = new THREE.Group(); head.position.set(0, .58, .02); torso.add(head);
-  part(new THREE.SphereGeometry(.12, 14, 12), skin, 0, .02, 0, head);
-  part(new THREE.SphereGeometry(.126, 14, 10, 0, Math.PI * 2, 0, Math.PI * .55), hair, 0, .04, -.01, head);
-  [-1, 1].forEach(function (sx) { var a = part(B(.1, .34, .1), coat, sx * .19, .16, .14, torso); a.rotation.x = -1.05; a.rotation.z = -sx * .25; });
-  var phone = new THREE.Group(); phone.position.set(0, .2, .34); phone.rotation.x = -1.0; torso.add(phone);
-  part(B(.07, .14, .012), L(0x0d0d0d), 0, 0, 0, phone);
-  var screen = part(new THREE.PlaneGeometry(.06, .125), new THREE.MeshBasicMaterial({ color: 0xcfe2ff }), 0, 0, .007, phone);
-  // the screen lights the face from below
-  var glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex, color: 0x9cc4ff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
-  glow.scale.set(.9, .9, 1); glow.position.set(0, .4, .2); torso.add(glow);
+  var g = new THREE.Group();
+  var cloth = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x0b0e12 });
+  var coat = 0x424c52, pants = 0x2e383d, glove = 0xa18e75;
+  workerPart(g, cloth, function (add) {
+    add('box', 0x846546, 0, .211, -.032, .69, .422, .57);
+    add('box', 0xa68a5d, .097, .423, -.032, .054, .006, .568);
+    add('box', 0xa68a5d, .097, .210, -.317, .054, .420, .006);
+    add('jacket', coat, 0, .785, .039, .554, .619, .337, .14);
+    add('box', 0x344146, -.003, .830, .213, .015, .381, .013, .14);
+    [-1, 1].forEach(function (side) {
+      var toe = side < 0 ? -.032 : .019;
+      add('box', pants, side * .137, .448, .241, .218, .188, .560);
+      add('jacket', pants, side * .138, .276, .474 + toe, .172, .361, .197, -.13);
+      add('box', 0x1c2529, side * .138, .078, .497 + toe, .196, .151, .327);
+      add('box', 0x353b3b, side * .138, .034, .525 + toe, .204, .064, .335);
+      add('drum', coat, side * .246, .884, .127, .146, .337, .150, -.49, 0, side * .15);
+      add('drum', 0x39434a, side * .168, .882, .263, .128, .279, .138, -.77, 0, side * .48);
+      add('box', glove, side * .095, .962, .330, .089, .102, .100, -.46, side * .18);
+    });
+    add('box', 0x1c2327, .008, .992, .329, .163, .251, .022, -2.25);
+  });
+  var head = workerJoint(g, 0, 1.213, .088);
+  workerPart(head, cloth, function (add) {
+    add('drum', 0xb28e73, 0, .034, .004, .267, .237, .259);
+    add('dome', 0x333e42, 0, .122, -.003, .307, .242, .290);
+    add('drum', 0x3d4749, 0, .128, .015, .315, .043, .322);
+    add('box', 0x544c42, 0, .073, .129, .122, .013, .008);
+  });
+  var phone = new THREE.Mesh(new THREE.PlaneGeometry(.139, .220),
+    new THREE.MeshBasicMaterial({ color: 0xbfe4ff, transparent: true, opacity: .9, side: THREE.DoubleSide }));
+  phone.position.set(.008, 1.004, .319); phone.rotation.x = -2.25; g.add(phone);
+  var glow = new THREE.Mesh(new THREE.SphereGeometry(.17, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: .22, blending: THREE.AdditiveBlending, depthWrite: false }));
+  glow.position.set(.008, 1.071, .313); g.add(glow);
+  // the screen lights the face and the pallets right around them
+  var light = new THREE.PointLight(0x9fd4ff, .9, 3.2, 2); light.position.set(.01, 1.15, .42); g.add(light);
   g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
-  return { g: g, head: head, torso: torso, screen: screen, glow: glow, x: x, z: z, look: 0, t: rnd() * 10 };
+  return { g: g, head: head, phone: phone, glow: glow, light: light, x: x, z: z, t: rnd() * 10, lit: 1 };
 }
 (function placeLoafers() {
   var ends = [];
@@ -265,21 +320,28 @@ function makeLoafer(x, z, yaw) {
     var c = ends[i], p = cellPos(c);
     // sit in the closed end, facing back out along the open side
     var dx = c.L.e ? 1 : c.L.w ? -1 : 0, dz = c.L.s ? 1 : c.L.n ? -1 : 0;
-    loafers.push(makeLoafer(p.x - dx * .55, p.z - dz * .55, Math.atan2(dx, dz)));
+    loafers.push(makeLoafer(p.x - dx * .6, p.z - dz * .6, Math.atan2(dx, dz)));
   }
 })();
 function updateLoafers(dt, now) {
-  loafers.forEach(function (f) {
-    var d = Math.hypot(player.x - f.x, player.z - f.z);
-    f.look += ((d < 3.2 ? 1 : 0) - f.look) * Math.min(1, dt * (d < 3.2 ? 3 : 1.2));
-    f.head.rotation.x = .55 * (1 - f.look) - .1 * f.look;
-    f.head.rotation.y = f.look * Math.max(-.7, Math.min(.7, Math.atan2(player.x - f.x, player.z - f.z) - f.g.rotation.y));
-    var flick = .5 + .08 * Math.sin(now / 700 + f.t) + (Math.sin(now / 2300 + f.t * 3) > .96 ? .25 : 0);
-    f.glow.material.opacity = flick;
+  loafers.forEach(function (l) {
+    var d = Math.hypot(player.x - l.x, player.z - l.z); l.t += dt;
+    // head turns to follow you; the phone goes dark when you get close
+    if (d < 9) {
+      var want = Math.atan2(player.x - l.x, player.z - l.z) - l.g.rotation.y;
+      want = ((want + Math.PI * 3) % (Math.PI * 2)) - Math.PI; want = Math.max(-1.6, Math.min(1.6, want));
+      l.head.rotation.y += (want - l.head.rotation.y) * Math.min(1, dt * 3.2);
+    } else l.head.rotation.y += (0 - l.head.rotation.y) * Math.min(1, dt * 1.2);
+    var want2 = d < 3.2 ? 0 : 1;
+    l.lit += (want2 - l.lit) * Math.min(1, dt * (want2 ? .8 : 3));
+    l.head.rotation.x = .05 + l.lit * .19;
+    l.phone.material.opacity = l.lit * .9;
+    l.glow.material.opacity = l.lit * (.22 + Math.sin(l.t * 2.1) * .03);
+    l.light.intensity = .15 + l.lit * .75;
   });
 }
 function nearLoafer(x, z, r) {
-  for (var i = 0; i < loafers.length; i++) if (Math.abs(x - loafers[i].x) < .62 + r && Math.abs(z - loafers[i].z) < .62 + r) return true;
+  for (var i = 0; i < loafers.length; i++) if (Math.abs(x - loafers[i].x) < .5 + r && Math.abs(z - loafers[i].z) < .5 + r) return true;
   return false;
 }
 
@@ -353,7 +415,7 @@ var trucks = [];
 /* ── 플레이어 ── */
 var player = { x: startPos.x, z: startPos.z + .4, yaw: 0, pitch: 0, r: .3 };
 var EYE = 1.62, WALK = 2.45;
-var state = 'enter', clockT = 0, sealT = 0, sealed = false, caughtT = 0;
+var remindedExit = false, state = 'enter', clockT = 0, sealT = 0, sealed = false, caughtT = 0;
 // The way in is closed behind you once you are inside.
 var sealPallets = [];
 function sealEntrance() {
@@ -512,7 +574,17 @@ function updateTruck(t, i, dt) {
     }
     t.repath -= dt;
     var target = t.path[0];
-    if (target) {
+    // Close in: once it has you in sight at short range, it drives straight at you instead of stopping at the cell centre.
+    var pd = Math.hypot(player.x - t.x, player.z - t.z);
+    if (t.mode === 'chase' && pd < 4.2 && sees(t)) target = { direct: true };
+    if (target && target.direct) {
+      var want0 = Math.atan2(player.x - t.x, player.z - t.z), turn0 = ((want0 - t.dir + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      t.dir += Math.max(-2.8 * dt, Math.min(2.8 * dt, turn0));
+      t.speed += (2.4 * (Math.abs(turn0) > .7 ? .35 : 1) - t.speed) * Math.min(1, dt * 2.4);
+      var nx = t.x + Math.sin(t.dir) * t.speed * dt, nz = t.z + Math.cos(t.dir) * t.speed * dt;
+      if (!blocked(nx, t.z, .42)) t.x = nx;
+      if (!blocked(t.x, nz, .42)) t.z = nz;
+    } else if (target) {
       var p = cellPos(target), dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz);
       if (d < .25) { t.path.shift(); }
       else {
@@ -573,7 +645,7 @@ function frame(now) {
   clockT += dt;
   if (state === 'enter') {
     if (clockT > .3) $('fade').style.opacity = 0;
-    if (clockT > .6) { state = 'play'; hint('안에서 지게차가 다닙니다. 마주치면 도망치세요', 3200); }
+    if (clockT > .6) { state = 'play'; hint('안에서 지게차가 다닙니다. 마주치면 도망치세요', 3200); setTimeout(function () { if (state === 'play') hint('출구는 들어온 반대편 · 파렛트 위로 새는 불빛 쪽', 3600); }, 3600); }
   }
   if (state === 'play') {
     movePlayer(dt);
@@ -583,6 +655,7 @@ function frame(now) {
       hint('누가 떨어뜨린 PDA를 주웠습니다', 2600);
     }
     if (player.z < exitZ + .1) leaveMaze();
+    if (clockT > 70 && !remindedExit) { remindedExit = true; hint('위를 보세요 · 불빛이 새는 쪽이 출구입니다', 3600); }
   }
   updateSeal(dt);
   var nearest = 99;

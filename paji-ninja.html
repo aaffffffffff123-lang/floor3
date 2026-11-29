@@ -918,10 +918,10 @@ function animateFlight(f){
 function updatePanel(){
  const end=round==='won'||round==='lost',choice=round==='rolled'||round==='won';
  document.body.classList.toggle('result',end||choice);
- $('again').hidden=round!=='lost';$('again').textContent=onShift?'확인서 작성':'다시 작업하기';
+ $('again').hidden=round!=='lost'||onShift;$('again').textContent=onShift?'확인서 작성':'다시 작업하기';
  $('splash').hidden=round!=='ready';$('go').hidden=round!=='ready';
  $('beatLabel').hidden=round!=='live'&&round!=='draining';
- $('deskToggle').hidden=round!=='live'&&round!=='lost'&&!(onShift&&round==='ready');
+ $('deskToggle').hidden=(round!=='live'&&round!=='lost'&&!(onShift&&round==='ready'))||(onShift&&round==='lost');
  $('rollNo').textContent=String(roll);$('stock').textContent=String(savedStock);$('stockMeter').hidden=!savedStock&&!lostStock;
  if(round==='lost')showHelp('파지 작업 탈락 · 통박스 5개');
  else if(round==='ready')showHelp('박스 바닥 테이프 자국을 따라 그으세요. 통박스 5개가 밀리면 탈락.');
@@ -946,7 +946,10 @@ function paintMeter(){
 }
 function finish(){
  if(missCount>=LIMIT){
-   audio.stopSong();round='lost';phase='done';updatePanel();return;
+   audio.stopSong();round='lost';phase='done';updatePanel();
+   // On shift the supervisor is already on the way: no button to press, no walking off.
+   if(onShift){away=true;releaseInput();setTimeout(()=>reportDesk('paji-finished',{outcome:'lost',rolls:rollsDone}),1100);}
+   return;
  }
  rollsDone=roll;phase='done';round=roll>=ROLLS?'won':'rolled';panelReadyAt=performance.now()+900;
  for(const id of ['rollMore','rollBack'])$(id).disabled=true;
