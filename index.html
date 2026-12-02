@@ -5375,7 +5375,8 @@ function captureAssignment(){
 function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';pajiFrame.title='파지 닌자';
-  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=roll10';document.body.appendChild(pajiFrame);
+  pajiFrame.allow='autoplay';
+  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=entrance1';document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
@@ -5495,7 +5496,7 @@ window.addEventListener('message',function(e){
   switch(msg.type){
     case 'paji-ready':
       if(a.snapshot){tellDesk('paji-restore',{snapshot:a.snapshot});a.snapshot=null;}
-      else a.ready=true;
+      else if(!a.ready){a.ready=true;tellDesk('paji-entrance',{volume:SET.vol});}
       break;
     case 'paji-restored':
       a.ready=true;
