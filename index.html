@@ -333,6 +333,7 @@ input[type=range]{width:140px}
 #pajiShift[hidden]{display:none}
 #pajiShift{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#202a22}
 #mazeFrame{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#000}
+#dasFrame{position:fixed;inset:0;z-index:9999;width:100%;height:100%;border:0;background:#07090b}
 #arcadeFace{position:fixed;z-index:10000;left:calc(2px + env(safe-area-inset-left));top:calc(2px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
 #arcadeFace:active svg{transform:scale(.88)}
@@ -514,7 +515,7 @@ input[type=range]{width:140px}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="pallet-jack.js?v=rollers2"></script>
-<script src="jack-recovery.js?v=signal1"></script>
+<script src="jack-recovery.js?v=goal1"></script>
 <script src="jack-spotters.js?v=close2"></script>
 <script>
 (function () {
@@ -598,8 +599,9 @@ var trucks = [], spotters = [], manager = null;
 var order = null, dropZone = null, rail = null, labelPool = [];
 var AGGR = 1;   // 일차가 오르면 지게차가 사나워집니다
 var jackFleet, jackShift, jackWatch, jackSeeds = [];
+var shiftParam = new URLSearchParams(location.search).get('shift');
 var firstShift = location.hash.indexOf('#paji-')===0 ? 'picking' :
-  (new URLSearchParams(location.search).get('shift')==='jack-recovery' ? 'recovery' : null);
+  (shiftParam==='jack-recovery' ? 'recovery' : shiftParam==='das' ? 'das' : null);
 var shipping = false;
 var overCalled = false, overWait = 0;
 var paused = false;
@@ -1005,7 +1007,7 @@ function buildWorld() {
 
   buildRacks(); buildFlats(); buildWalls(); buildWild(); buildStacks();
   buildPosters(); buildMapBoards(); buildBanners(); buildBeacons();
-  buildPajiGate();buildMazeGates();buildBoxGrid();
+  buildPajiGate();buildDasZone();buildMazeGates();buildBoxGrid();
   buildLabelPool(); buildCart();
 }
 
@@ -1357,6 +1359,129 @@ window.addEventListener('message', function (e) {
   else if (e.data.type === 'maze-caught' && state === 'maze') caughtInMaze();
   else if (e.data.type === 'maze-pause') mazePaused = e.data.on === true;
 });
+/* ══════════════════════════════════════════════════════════
+ * 분배 근무 — 출근하면 피킹 대신 분배 라인에 배정되는 날이 있습니다.
+ *  분배 화면은 das.html 이 따로 그립니다. 여기서는 구역과 배정, 결과 처리만 합니다.
+ * ══════════════════════════════════════════════════════════ */
+var dasShift = { active:false, lastDay:0, left:0, total:0, phase:0, placed:0, broken:0, missorts:0 };
+var dasFrame = null, dasGate = null, dasLamps = [];
+function dasTotal(day){ return Math.min(54, 34 + 2*day); }
+function assignDas(day, override){
+  if(day<=1 && override!=='das')dasShift.lastDay=0;
+  var on = override==='das' || (!override && day>1 && !jackShift.active && dasShift.lastDay!==day-1 && Math.random()<.3);
+  if(jackShift.active)on=false;
+  dasShift.active=on; if(on)dasShift.lastDay=day;
+  dasShift.total=dasShift.left=dasTotal(day); dasShift.phase=0; dasShift.placed=0; dasShift.broken=0; dasShift.missorts=0;
+  return on;
+}
+function buildDasZone(){
+  var xs=[-21,-28,-14,-35,-42,35,42], z=-87.2;
+  var x=xs.find(function(cx){
+    if(pajiGate && Math.abs(cx-pajiGate.x)<8)return false;
+    return !world.boxes.some(function(b){ return b.x0<cx+3.4&&b.x1>cx-3.4&&b.z0<z+5.2&&b.z1>z-1.2; });
+  });
+  if(x===undefined)x=-21;
+  dasGate={x:x,z:z+2.6};
+  var shell=new THREE.Group();shell.position.set(x,0,z);scene.add(shell);
+  var unit=new THREE.BoxGeometry(1,1,1);
+  var upright=new THREE.MeshLambertMaterial({color:0x2f62c4}), beam=new THREE.MeshLambertMaterial({color:0xd86d1f});
+  var deck=new THREE.MeshLambertMaterial({color:0xa8956f}), tote=new THREE.MeshLambertMaterial({color:0x2f66c9}), toteIn=new THREE.MeshLambertMaterial({color:0x1b3a78});
+  var paint=new THREE.MeshBasicMaterial({color:0xad8e49}), dark=new THREE.MeshLambertMaterial({color:0x23272c});
+  function part(px,py,pz,w,h,d,mat){
+    var m=new THREE.Mesh(unit,mat);m.scale.set(w,h,d);m.position.set(px,py,pz);shell.add(m);return m;
+  }
+  var cols=4, pitch=1.06, width=cols*pitch, tiers=[.30,1.10,1.90];
+  for(var u=0;u<=cols;u++){
+    var ux=-width/2+u*pitch;
+    part(ux,1.32,.30,.075,2.64,.075,upright);part(ux,1.32,-.36,.075,2.64,.075,upright);
+  }
+  part(0,2.64,-.03,width+.08,.06,.76,dark);
+  tiers.forEach(function(ty){
+    part(0,ty-.03,-.03,width,.045,.70,deck);
+    part(0,ty-.075,.31,width,.11,.05,beam);
+  });
+  for(var c=0;c<cols;c++)tiers.forEach(function(ty,t){
+    var cx=(c-(cols-1)/2)*pitch;
+    part(cx,ty+.15,-.03,.80,.30,.62,tote);part(cx,ty+.305,-.03,.72,.012,.54,toteIn);
+    part(cx,ty-.075,.345,.44,.10,.03,dark);
+    var lamp=part(cx-.13,ty-.075,.365,.12,.065,.02,new THREE.MeshBasicMaterial({color:0x2a2f35}));
+    dasLamps.push({m:lamp,at:Math.random()*9,on:false});
+  });
+  addBox(x-width/2-.1,z-.45,x+width/2+.1,z+.42);
+  // 바닥 작업 구역
+  part(0,.016,3.9,width+1.3,.02,.09,paint);
+  [-1,1].forEach(function(side){part(side*(width/2+.65),.016,2.2,.09,.02,3.5,paint);});
+  var sign=document.createElement('canvas');sign.width=512;sign.height=128;
+  var g=sign.getContext('2d');g.fillStyle='#e8edf3';g.fillRect(0,0,512,128);
+  g.strokeStyle='#1d4f9c';g.lineWidth=7;g.strokeRect(6,6,500,116);
+  g.font='bold 76px sans-serif';g.fillStyle='#1d4f9c';g.textAlign='center';g.textBaseline='middle';g.fillText('분배 라인',256,67,460);
+  var face=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.60),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sign)}));
+  face.position.set(0,3.2,.2);shell.add(face);
+  [-1,1].forEach(function(side){part(side*1.0,2.82,.18,.03,.22,.03,dark);});
+  addLamp(x,2.9,z+2.2,0xcfe0ff,.62,10);
+}
+// 아무도 없는 날에도 표시등 몇 개는 혼자 켜졌다 꺼집니다.
+var DAS_LAMP_COLORS=[0x3dff8f,0xff55dd,0x33d7ff,0xffb22e];
+function updateDasZone(dt){
+  for(var i=0;i<dasLamps.length;i++){
+    var l=dasLamps[i];l.at-=dt;
+    if(l.at<=0){
+      l.on=!l.on&&Math.random()<.45;l.at=l.on?1.2+Math.random()*2.6:2+Math.random()*9;
+      l.m.material.color.setHex(l.on?DAS_LAMP_COLORS[Math.floor(Math.random()*4)]:0x2a2f35);
+    }
+  }
+}
+function atDasGate(){
+  return dasGate && Math.abs(player.x-dasGate.x)<2.6 && player.z<dasGate.z+1.15 && player.z>dasGate.z-2.2;
+}
+function standAtDas(out){
+  player.x=dasGate.x;player.z=dasGate.z+2.4;player.yaw=out?Math.PI:0;player.pitch=-.03;player.speed=player.noise=0;
+  updatePlayer(0);
+}
+function updateDasGuide(){
+  var dx=dasGate.x-player.x,dz=dasGate.z-player.z;
+  $('yardGuide').hidden=false;
+  $('yardBearing').style.transform='rotate('+(Math.atan2(dx,-dz)+player.yaw)+'rad)';
+  var label='분배 라인 '+Math.round(Math.hypot(dx,dz))+'m'+(dasShift.phase?' · 남은 '+dasShift.left+'건':'');
+  if($('yardText').textContent!==label)$('yardText').textContent=label;
+}
+function openDas(){
+  state='das';resetPads();
+  Snd.hush();Snd.setHum(0);if(Snd.ctx)Snd.ctx.suspend().catch(function(){});
+  ['btnRide','btnPick','btnRead','pickReticle','pickCue','safe','hint'].forEach(function(id){$(id).classList.remove('on');});
+  $('yardGuide').hidden=true;$('jackActions').hidden=true;
+  dasFrame=document.createElement('iframe');
+  dasFrame.id='dasFrame';dasFrame.title='분배 라인';dasFrame.allow='autoplay';
+  dasFrame.src='das.html?shift=1&day='+DAY+'&left='+dasShift.left+'&phase='+dasShift.phase+'&v=1';
+  document.body.appendChild(dasFrame);dasFrame.focus();
+}
+function closeDas(){
+  if(dasFrame){dasFrame.remove();dasFrame=null;}
+  state='play';clock.getDelta();window.focus();
+  if(Snd.ctx)Snd.ctx.resume().catch(function(){});
+}
+function finishDas(outcome){
+  closeDas();standAtDas(true);renderPda();
+  if(outcome==='won'){cleared();return;}
+  if(outcome==='missort'){endRun('dasSort');return;}
+  if(dasShift.phase){endRun('dasDamage');return;}
+  // 처음 한도를 넘기면 관리자가 와서 파지로 보냅니다.
+  var sx=dasGate.x+.6,sz=dasGate.z+7.6;
+  manager=makePerson(sx,sz,'boss');manager.g.rotation.y=Math.atan2(player.x-sx,player.z-sz);
+  startIntercept(manager);
+}
+window.addEventListener('message',function(e){
+  if(!dasFrame||e.source!==dasFrame.contentWindow||e.origin!==location.origin||!e.data)return;
+  var msg=e.data;
+  function count(v){return Number.isInteger(v)&&v>=0&&v<=60;}
+  if(msg.type==='das-ready')dasFrame.contentWindow.postMessage({type:'das-start',volume:SET.vol==null?.55:SET.vol},location.origin);
+  else if(msg.type==='das-finished'&&state==='das'){
+    if(!count(msg.placed)||!count(msg.broken)||!count(msg.left)||['won','damage','missort'].indexOf(msg.outcome)<0)return;
+    dasShift.placed+=msg.placed;dasShift.broken+=msg.broken;dasShift.left=msg.left;dasShift.missorts=count(msg.missorts)?msg.missorts:0;
+    finishDas(msg.outcome);
+  }
+});
+
 var pajiGate = null;
 function buildPajiGate(){
   var xs=[21,-21,28,-28,14,-14,35,-35,42,-42];
@@ -3720,7 +3845,7 @@ function updateLoafers(dt) {
 var DAY = 1;
 var WHO = '';
 var lastRec = null;
-var REASON = { jackRide:'자키 탑승 중 지게차 접촉', truck: '지게차 접촉 사고', driving: '지게차 무단 운전', boss: '피킹 업무 지연', paji: '업무 태만', absence: '업무 태만 · 근무지 이탈', quit: '무단 조퇴', noshow: '무단 결근' };
+var REASON = { jackRide:'자키 탑승 중 지게차 접촉', truck: '지게차 접촉 사고', driving: '지게차 무단 운전', boss: '피킹 업무 지연', paji: '업무 태만', absence: '업무 태만 · 근무지 이탈', jackLate: '장비 회수 지연', dasDamage: '분배 중 상품 파손', dasSort: '오분배', quit: '무단 조퇴', noshow: '무단 결근' };
 
 function conf(d) {
   return {
@@ -3929,6 +4054,14 @@ function makeOrder(C, day) {
 
 function renderPda() {
   if (jackShift && jackShift.active) {jackShift.pda($,DAY);return;}
+  if (dasShift.active) {
+    $('pdaNo').textContent='분배';
+    var rows=[['분배 물량',dasShift.total+'건'],['처리',dasShift.placed+'건'],['파손',dasShift.broken+'건']];
+    if(dasShift.phase)rows.push(['남은 물량',dasShift.left+'건']);
+    $('pdaList').innerHTML=rows.map(function(r,i){return '<div class="it '+(i?'':'now')+'"><span class="a">'+r[0]+'</span><span class="q">'+r[1]+'</span></div>';}).join('');
+    $('pdaHint').textContent=DAY+'일차 · 출고 옆 분배 라인에서 작업';
+    return;
+  }
   if (!order) return;
   $('pdaNo').textContent = order.no;
   var html = '';
@@ -4514,7 +4647,14 @@ function endRun(kind) {
   var d = new Date();
   var when = d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '. ' +
              ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
-  if (kind === 'truck') {
+  if (kind === 'dasDamage') {
+    Snd.tone(300, 0.5, 0.25, 'sine');
+    $('rType').textContent='상품 파손';
+    $('rDate').textContent=when;$('rPlace').textContent='3층 분배 라인';
+    $('rCause').textContent='분배 작업 중 작업자가 넘겨받던 상품을 바닥에 떨어뜨림. 파지 정리 후 분배에 복귀하였으나 같은 일이 반복되어 당일 파손이 '+dasShift.broken+'건 누적됨.';
+    $('rFix').textContent='분배 라인에서 상품을 던져서 넘기지 않도록 교육하고, 해당 작업자는 분배 공정 배치에서 제외한다.';
+    $('report').classList.remove('hide');
+  } else if (kind === 'truck') {
     Snd.tone(180, 0.9, 0.4, 'square'); Snd.noise(0.7, 900, 0.5);
     var onTruck=!!riding,place;
     if(inPickingArea(player.x,player.z))place=nearBay?nearBay.prefix+' 앞 통로':'피킹 구역 통로';
@@ -4539,6 +4679,13 @@ function endRun(kind) {
     if(kind==='absence'){
       $('fWhat').textContent='파지 정리가 끝나기 전에 작업장을 이탈함. 이후 피킹 구역에서 관리자가 본인을 확인함.';
       $('fSay').textContent='맡은 작업을 마치기 전에 자리를 비웠습니다.';
+    }else if(kind==='dasSort'){
+      $('fWhat').textContent='분배 마감 검수에서 수량이 맞지 않는 칸이 확인됨. 다른 칸에 들어간 상품 '+Math.max(1,dasShift.missorts)+'개를 관리자 확인 전까지 찾아내지 못함.';
+      $('fSay').textContent='급하게 넣다가 다른 칸에 넣었습니다. 어느 칸이었는지 기억하지 못했습니다.';
+    }else if(kind==='jackLate'){
+      var owed=jackShift.goal-jackShift.count;
+      $('fWhat').textContent='파지 정리 후 장비 회수에 복귀하였으나 마감 시각까지 핸드자키 '+owed+'대를 반납하지 못함.';
+      $('fSay').textContent='마감 시각까지 자키를 다 끌고 오지 못했습니다.';
     }else if(kind==='paji'){
       $('fWhat').textContent=(pajiRolls?'파지 롤테이너 '+pajiRolls+'대를 채운 뒤 다음 롤테이너에서 ':'')+'파지 정리 속도가 박스 투입 속도를 따라가지 못해 미처리 물량이 계속 누적됨.';
       $('fSay').textContent='박스 하나를 다 펴기 전에 다음 박스가 들어와서 작업이 계속 밀렸습니다.';
@@ -4546,7 +4693,7 @@ function endRun(kind) {
       $('fWhat').textContent='파지 정리 후 피킹에 복귀하였으나 오더 '+order.no+'의 마감 시각까지 '+(left?'배정된 피킹 '+left+'건을 완료하지 못함.':'피킹을 마친 물품을 출고 라인에 인계하지 못함.');
       $('fSay').textContent=left?'마감 시각까지 배정 물량을 모두 담지 못했습니다.':'물품을 담았지만 마감 전에 출고 라인까지 가지 못했습니다.';
     }
-    if(kind==='paji')$('fact').classList.remove('hide');
+    if(kind==='paji'||kind==='dasSort')$('fact').classList.remove('hide');
     else setTimeout(function () { $('fact').classList.remove('hide'); }, 700);
   }
 }
@@ -4565,7 +4712,9 @@ function cleared() {
   setTimeout(function () { Snd.tone(1318, 0.07, 0.12, 'sine'); }, 130);
 
   $('jackActions').hidden=true;$('yardGuide').hidden=true;
-  $('clearTime').textContent = jackShift.active ? DAY+'일차 마감 · 자키 '+jackShift.count+'대 회수 · '+Math.round(elapsed)+'초' : pajiDayEnd ? '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 파지 롤테이너 5대' :
+  $('clearTime').textContent = pajiDayEnd ? (jackShift.active||dasShift.active ? '' : '오더 ' + order.no + ' · ') + DAY + '일차 마감 · 파지 롤테이너 5대' :
+    jackShift.active ? DAY+'일차 마감 · 자키 '+jackShift.count+'대 회수 · '+Math.round(elapsed)+'초' :
+    dasShift.active ? DAY+'일차 마감 · 분배 '+dasShift.placed+'건 · 파손 '+dasShift.broken+'건' :
     '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 처리 시간 ' + elapsed.toFixed(1) + '초' + (penalty ? ' · 오피킹 ' + (penalty / 12) + '회' : '');
   pajiDayEnd = false;
 
@@ -5285,10 +5434,10 @@ function closeOnWorker(dt){
   if(pajiFailCatch&&((d<=m.stopRange+.025&&m.closeTime>=1.2)||m.closeTime>6)){
     pajiFailCatch=false;state='play';endRun('paji');return;
   }
-  if(d<=m.stopRange+.025&&m.closeTime>=1.2){
+  if((d<=m.stopRange+.025&&m.closeTime>=1.2)||m.closeTime>9){
     if(leftDesk || order.returnedFromPaji){
       state='play';
-      endRun(leftDesk ? 'absence' : 'boss');
+      endRun(leftDesk ? 'absence' : jackShift.active ? 'jackLate' : 'boss');
     }else beginDispatch(m);
   }
 }
@@ -5367,16 +5516,21 @@ function resetPads(){
   $('poster').classList.remove('on');
   resetPda();layoutStick();
 }
+function workLeft(){
+  if(jackShift.active)return Math.max(0,jackShift.goal-jackShift.count);
+  if(dasShift.active)return dasShift.left;
+  return order?order.items.filter(function(it){return !it.done;}).length:0;
+}
 function captureAssignment(){
   cart.recovery=null;
   assignment={home:{x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,cx:cart.x,cz:cart.z,dir:cart.dir},
-    outside:false,ready:false,lastPulse:0,loaded:0,missed:0,snapshot:null};
+    outside:false,ready:false,lastPulse:0,loaded:0,missed:0,snapshot:null,remaining:workLeft()};
 }
 function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';pajiFrame.title='파지 닌자';
   pajiFrame.allow='autoplay';
-  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&v=entrance1';document.body.appendChild(pajiFrame);
+  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&job='+(jackShift.active?'jack':dasShift.active?'das':'picking')+'&v=entrance2';document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
@@ -5430,12 +5584,13 @@ function updateYardAssignment(){
 function closeDesk(){
   if(pajiFrame){pajiFrame.remove();pajiFrame=null;}
   assignment=null;$('yardGuide').hidden=true;$('dispatchLine').hidden=true;
-  if(cart.g)cart.g.visible=true;
+  if(cart.g)cart.g.visible=!jackShift.active&&!dasShift.active;
 }
-// Each full rolltainer of scrap stands in for a fifth of the picking order.
-function trimOrderForPaji(rolls){
+// 롤테이너 한 대는 잡혔을 때 남아 있던 일의 5분의 1을 대신합니다.
+function pajiRelief(remaining,rolls){return Math.min(remaining,Math.round(remaining*rolls/5));}
+function trimOrderForPaji(cut){
   if(!order)return;
-  var cut=Math.round(order.items.length*rolls/5),removed=0;
+  var removed=0;
   for(var i=order.items.length-1;i>=0&&removed<cut;i--){
     if(!order.items[i].done){order.items.splice(i,1);removed++;}
   }
@@ -5479,15 +5634,29 @@ function finishAssignment(outcome,missedOutside){
   var rolls=Math.max(1,Math.min(5,a.rolls||1));
   if(rolls>=5){finishDayByPaji();return;}
   order.returnedFromPaji=true;
-  trimOrderForPaji(rolls);
+  var cut=pajiRelief(a.remaining||0,rolls);
   if(riding)dismount();
   player.x=home.x;player.z=home.z;player.yaw=home.yaw;player.pitch=home.pitch;
   cart.x=home.cx;cart.z=home.cz;cart.dir=home.dir;updatePlayer(0);
-  var pendingItems=order.done?[]:order.items.slice(order.cur);
-  var remaining=routeSec(pendingItems,player.x,conf(DAY),player.z,dropZone.x);
-  ORDER_SEC=elapsed+penalty+Math.max(95,Math.min(460,remaining));
   overCalled=false;overWait=0;paOut=0;paAt=0;paIdx=0;
   $('pab').style.opacity=0;$('vig').className='';
+  if(dasShift.active){
+    dasShift.left=Math.max(0,(a.remaining||0)-cut);dasShift.phase=1;renderPda();
+    standAtDas(true);updateHud(999);
+    if(!dasShift.left){cleared();return;}
+    hint('분배 복귀 · 남은 '+dasShift.left+'건 · 분배 라인으로',2800);return;
+  }
+  if(jackShift.active){
+    jackShift.relieve(cut);renderPda();
+    if(jackShift.count>=jackShift.goal){cleared();return;}
+    // 돌아오면 남은 대수로 마감을 다시 잡되 여유는 줄어듭니다.
+    ORDER_SEC=elapsed+Math.round(jackDeadline(jackShift.goal-jackShift.count)*.85);
+    updateHud(999);hint('장비 회수 복귀 · 남은 '+(jackShift.goal-jackShift.count)+'대',2600);return;
+  }
+  trimOrderForPaji(cut);
+  var pendingItems=order.done?[]:order.items.slice(order.cur);
+  var remaining=routeSec(pendingItems,player.x,conf(DAY),player.z,dropZone.x);
+  ORDER_SEC=elapsed+penalty+Math.max(80,Math.min(460,Math.round(remaining*.85)));
   updateHud(999);hint(order.done?'파지로 오더 처리 · 출발한 초록 불빛 자리로':'피킹 복귀 · PDA 확인',2400);
 }
 window.addEventListener('message',function(e){
@@ -5580,16 +5749,17 @@ function updateHud(dist) {
     : '피킹 ' + (order.cur + 1) + ' / ' + order.items.length);
   if(leftDesk)lt=DAY+'일차 · 근무지 이탈';
   if(assignment && assignment.outside)lt=DAY+'일차 · 파지 작업 중';
-  if(jackShift.active)lt=DAY+'일차 · 장비 회수';
+  if(jackShift.active&&!leftDesk&&!(assignment&&assignment.outside))lt=DAY+'일차 · 장비 회수 '+jackShift.count+' / '+jackShift.goal;
+  if(dasShift.active&&!leftDesk&&!(assignment&&assignment.outside))lt=DAY+'일차 · 분배';
   if (lt !== updateHud._l) { updateHud._l = lt; $('tlLeft').textContent = lt; }
 
   var rt = (left <= 0 ? (outside ? '지연 · 미확인  ' : '지연  ') : '') +
            mm + ':' + ('0' + ss).slice(-2);
   if(leftDesk)rt=outside?'소재 미확인':'피킹 구역';
   if(assignment && assignment.outside)rt='적재 '+assignment.loaded+'/30';
-  if(jackShift.active){
-    rt='반납 '+jackShift.count+' / '+jackShift.goal;
-    f.style.width=(jackShift.count/jackShift.goal*100)+'%';f.className='';
+  if(dasShift.active&&!leftDesk&&!(assignment&&assignment.outside)){
+    rt='분배 '+dasShift.placed+' / '+dasShift.total;
+    f.style.width=Math.min(100,(dasShift.total-dasShift.left)/dasShift.total*100)+'%';f.className='';
   }
   if (rt !== updateHud._r) { updateHud._r = rt; $('tlRight').textContent = rt; }
   $('timefill').style.opacity = (left <= 0 && outside) ? 0.35 : 1;
@@ -5614,7 +5784,7 @@ function tick() {
   var dt = Math.min(clock.getDelta(), 0.05);
   if (paused) { renderer.render(scene, camera); return; }
   if (state !== 'play' || shipAnim) jackWatch.cancel();
-  if (state === 'paji') return;
+  if (state === 'paji' || state === 'das') return;
   if (state === 'maze') { if (!assignment && !leftDesk && !mazePaused) elapsed += dt; return; }
   if (state === 'intro') titleScene(dt);
   if (state === 'intercept') {closeOnWorker(dt);updateLamps();renderer.render(scene,camera);return;}
@@ -5623,7 +5793,9 @@ function tick() {
     if(!assignment&&!leftDesk)elapsed += dt;
     updatePlayer(dt);
     if(state!=='play')return;
-    if(!riding&&!jackFleet.active&&!jackShift.active){var gateHit=mazeGateAt(player.x,player.z);if(gateHit>=0){openMaze(gateHit);return;}}
+    if(!riding&&!jackFleet.active&&!jackShift.active&&!dasShift.active){var gateHit=mazeGateAt(player.x,player.z);if(gateHit>=0){openMaze(gateHit);return;}}
+    if(dasShift.active&&!assignment&&!leftDesk&&!riding&&atDasGate()){openDas();return;}
+    updateDasZone(dt);
     settleParcels(dt);
     var nearest = 999;
     for (var i = 0; i < trucks.length; i++) nearest = Math.min(nearest, updateTruck(trucks[i], dt));
@@ -5638,19 +5810,23 @@ function tick() {
     updateLoafers(dt);
     updateZone(dt);
 
-    if (!jackShift.active && !assignment && !leftDesk && conf(DAY).extra && elapsed > ORDER_SEC * 0.45 && trucks.length < 3 + conf(DAY).truck) {
+    if (!jackShift.active && !dasShift.active && !assignment && !leftDesk && conf(DAY).extra && elapsed > ORDER_SEC * 0.45 && trucks.length < 3 + conf(DAY).truck) {
       trucks.push(makeTruck(nearestNode(AISLE_X[AISLE_X.length - 2], 37), true));
       pdaFlash('작업 시간 절반 경과 · 지게차 추가 투입', 3400);
     }
     // 랙 구역 안에 있을 때만 찾아옵니다. 밖에 있으면 어디 있는지 모릅니다.
     var inRackZone=inPickingArea(player.x,player.z);
-    var overdue=!jackShift.active && !assignment && (leftDesk||elapsed+penalty>ORDER_SEC);
+    // 자키 회수 날에는 반납선 근처에서도 관리자가 찾아냅니다.
+    var findable=inRackZone||(jackShift.active&&Math.hypot(player.x-jackShift.bay.position.x,player.z-jackShift.bay.position.z)<16);
+    var overdue=!assignment && (leftDesk||(!dasShift.active&&elapsed+penalty>ORDER_SEC));
     if (rideHeat > 0 && !riding) rideHeat = Math.max(0, rideHeat - dt);
     paintJackActions();
     nearPark = jackFleet.active ? null : findNearPark();
     $('btnRide').classList.toggle('on', !!(nearPark || riding));
     $('btnRide').textContent = riding ? '하차' : '탑승';
-    if(jackShift.active){$('yardGuide').hidden=false;jackShift.guide(player,$('yardBearing'),$('yardText'));}
+    if(assignment&&assignment.outside){}
+    else if(jackShift.active&&!leftDesk){$('yardGuide').hidden=false;jackShift.guide(player,$('yardBearing'),$('yardText'));}
+    else if(dasShift.active&&!leftDesk)updateDasGuide();
     else updateCartGuide();
     updateFigure(dt, !inRackZone);
     updateRackGlow(dt, !inRackZone);
@@ -5659,13 +5835,13 @@ function tick() {
     if (overdue) {
       if (!overCalled) {                       // 먼저 방송만 나갑니다
         overCalled = true; overWait = 12;
-        announce('삼층 피킹 지연', true);
+        announce(jackShift.active ? '삼층 장비 회수 지연' : '삼층 피킹 지연', true);
       } else if (overWait > 0) overWait -= dt;
     }
     managerCooldown=Math.max(0,managerCooldown-dt);
     var wanted=overdue&&overCalled&&overWait<=0&&!shipping;
-    if(!manager&&wanted&&inRackZone&&managerCooldown===0)findWorker();
-    if(manager)updateManager(dt,inRackZone,wanted);
+    if(!manager&&wanted&&findable&&managerCooldown===0)findWorker();
+    if(manager)updateManager(dt,findable,wanted);
     if (state !== 'play') { renderer.render(scene,camera); return; }
     if (assignment) {
       updateYardAssignment();
@@ -5682,7 +5858,7 @@ function tick() {
     nearPoster = (nearBay || riding || jackFleet.active) ? null : findNearPoster();
     $('btnRead').classList.toggle('on', !!nearPoster);
 
-    if (!jackShift.active && !assignment && !leftDesk && !cart.parked && order.done && !shipping && dropZone &&
+    if (!jackShift.active && !dasShift.active && !assignment && !leftDesk && !cart.parked && order.done && !shipping && dropZone &&
         Math.hypot(dropZone.x - player.x, dropZone.z - player.z) < 3.4) {
       shipping = true;
       shipCart();
@@ -6018,14 +6194,48 @@ function updateRobots(dt) {
   }
 }
 
+// 회수할 자키는 반납선에서 외곽 통로를 따라 놓입니다. 일차가 오르면 대수가 늘고 멀어집니다.
+function layJacks(){
+  jackFleet.jacks.forEach(function(j){if(!j.seedHome)j.seedHome=j.home.clone();j.home.copy(j.seedHome);});
+  jackFleet.reset();
+  if(!jackShift.active)return;
+  var bay=jackShift.bay.position,goal=jackShift.goal;
+  var step=goal>1?Math.min(8+.8*DAY,(200/goal-14)*2/(goal-1)):0,placed=[];
+  function free(x,z){
+    return Math.abs(x)<200&&!hitsBox(x,z,1.35)&&Math.hypot(x-bay.x,z-bay.z)>5&&!(dasGate&&Math.abs(x-dasGate.x)<4&&z>dasGate.z-4)&&
+      !(pajiGate&&Math.abs(x-pajiGate.x)<4&&z>pajiGate.z-4.5)&&placed.every(function(p){return Math.hypot(p.x-x,p.z-z)>2.6;});
+  }
+  for(var i=0;i<goal&&i<jackFleet.jacks.length;i++){
+    var dist=14+i*step,side=i%2?1:-1,j=jackFleet.jacks[i];
+    var x=bay.x+side*dist,z=-90-(i%3)*3.2,ok=free(x,z);
+    for(var n=1;!ok&&n<120;n++){
+      var a=n*2.4,r=1+Math.sqrt(n)*1.3;
+      x=bay.x+side*dist+Math.sin(a)*r;z=-92+Math.cos(a)*r*.7;if(z>-87.5)z=-87.5-(z+87.5);
+      ok=free(x,z);
+    }
+    if(!ok)continue;
+    placed.push({x:x,z:z});
+    j.home.set(x,0,z);j.root.position.copy(j.home);j.root.rotation.y=j.yaw;
+  }
+}
+function jackDeadline(count){
+  var bay=jackShift.bay.position;
+  var near=jackFleet.jacks.filter(function(j){return !j.returned;}).map(function(j){
+    return Math.hypot(j.root.position.x-bay.x,j.root.position.z-bay.z);
+  }).sort(function(a,b){return a-b;}).slice(0,count);
+  var sec=0;near.forEach(function(d){sec+=d/WALK+d/2.25+7;});
+  return Math.round(sec*conf(DAY).slack+20);
+}
 function resetRun() {
-  jackWatch.cancel();jackFleet.reset();$('jackActions').hidden=true;$('yardGuide').hidden=true;
-  jackShift.begin(DAY,firstShift);firstShift=null;
-  $('pdaTitle').textContent=jackShift.active?'자키 회수 지시':'피킹 리스트';
+  jackWatch.cancel();$('jackActions').hidden=true;$('yardGuide').hidden=true;
+  var shiftOverride=firstShift;firstShift=null;
+  jackShift.begin(DAY,shiftOverride);assignDas(DAY,shiftOverride);layJacks();
+  if(dasFrame){dasFrame.remove();dasFrame=null;}
+  $('pdaTitle').textContent=jackShift.active?'자키 회수 지시':dasShift.active?'분배 지시':'피킹 리스트';
   paused = false; $('pausePanel').hidden = true;
   $('opts').classList.add('hide');
   if(assignment)closeDesk();
-  leftDesk=false;managerCooldown=0;cart.g.visible=!jackShift.active;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
+  leftDesk=false;managerCooldown=0;cart.g.visible=!jackShift.active&&!dasShift.active;cart.parked=false;cart.recovery=null;pdaUsedToday=false;
   if(mazeFrame){mazeFrame.remove();mazeFrame=null;}
   player.x = AISLE_X[Math.floor(AISLE_X.length / 2)]; player.z = -80;
   player.yaw = Math.PI; player.pitch = -0.05; player.noise = 0;
@@ -6102,6 +6312,12 @@ function resetRun() {
   }
   if(jackShift.active){
     order={no:'장비 회수',items:[],cur:0,done:false};rackInventoryRevision++;
+    ORDER_SEC=jackDeadline(jackShift.goal);
+    state='play';renderPda();return;
+  }
+  if(dasShift.active){
+    order={no:'분배',items:[],cur:0,done:false};rackInventoryRevision++;
+    ORDER_SEC=1e6;
     state='play';renderPda();return;
   }
   var best = null, bestSec = 1e9;
@@ -6144,7 +6360,8 @@ function start() {
   ['intro', 'clear', 'report', 'fact', 'note', 'board'].forEach(function (id) { $(id).classList.add('hide'); });
   resetRun();
   layoutStick();
-  if(jackShift.active)pdaFlash('금일 장비 회수 배정 · 빈 자키 3대를 노란 반납선으로',3800);
+  if(jackShift.active)pdaFlash('금일 장비 회수 배정 · 빈 자키 '+jackShift.goal+'대를 노란 반납선으로',3800);
+  else if(dasShift.active)pdaFlash('금일 분배 배정 · 출고 옆 분배 라인으로',3800);
   else hint('PDA 확인', 2200);
 }
 

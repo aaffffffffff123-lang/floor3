@@ -1134,6 +1134,8 @@ function entryPoint(extra=0){return linePoint(LINE_LEN+extra);}
 const params=new URLSearchParams(window.location.search);
 const onShift=window.parent!==window && params.get("shift")==="picking";
 const DAY=Math.max(1,Math.min(60,parseInt(params.get('day'),10)||1));
+const JOB={jack:'장비 회수',das:'분배'}[params.get('job')]||'피킹';
+const BACK=JOB==='피킹'?'피킹장 복귀':JOB+' 복귀';
 const TARGET=30, ROLLS=5, LIMIT=5;
 const line=[], pile=[], flights=[], items=[], decked=[];
 let loaded=0,issued=0,missCount=0,tickTime=0,kick=0,active=null,round='ready',away=false;
@@ -1747,8 +1749,8 @@ function updatePanel(){
    $('rollChain').textContent='한 획 최다 '+r.chain+'개'+(r.bestChain?(r.chain>r.bestChain?' · 최고 기록':' · 최고 '+r.bestChain+'개'):'')+
      (savedStock||lostStock?' · 재고 회수 '+savedStock+' · 버려진 재고 '+lostStock:'');
    $('rollNote').textContent=final?'오늘 근무를 파지 작업으로 마칩니다.':
-     (onShift?'피킹 오더의 '+rollsDone+'/5를 파지로 대신했습니다. 다음 롤테이너는 더 빨라집니다.':'다음 롤테이너는 더 빨라집니다.');
-   $('rollMore').hidden=final;$('rollBack').textContent=final?'퇴근하기':'피킹장 복귀';
+     (onShift?'남은 '+JOB+' 물량의 '+rollsDone+'/5를 파지로 대신했습니다. 다음 롤테이너는 더 빨라집니다.':'다음 롤테이너는 더 빨라집니다.');
+   $('rollMore').hidden=final;$('rollBack').textContent=final?'퇴근하기':BACK;
  }
  const face=$('arcadeFace');if(face){const busy=round!=='ready'&&round!=='lost'&&round!=='won';face.target=busy?'_blank':'_top';if(busy)face.rel='noopener';else face.removeAttribute('rel');}
 }

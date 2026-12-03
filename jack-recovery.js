@@ -1,6 +1,7 @@
 window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
   'use strict';
-  const T=THREE, goal=3;
+  const T=THREE;
+  let goal=3;
   const bay=new T.Group();
   // The clear cross aisle runs between the picking racks and the outer yard.
   const sites=[startX-9,startX+9,-18,18,-30,30];
@@ -25,13 +26,15 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
   let active=false,count=0,assignedDay=0;
   function assign(day,override) {
     if(day!==assignedDay){
-      active=override==='recovery' || (override!=='picking' && !(active && assignedDay===day-1) && Math.random()<.20);
+      active=override==='recovery' || (override!=='picking' && override!=='das' && !(active && assignedDay===day-1) && Math.random()<.20);
       assignedDay=day;
     }
     return active;
   }
   function begin(day,override) {
     assign(day,override);
+    // 3대로 시작해 이틀마다 한 대씩, 6대까지 늘어납니다.
+    goal=Math.min(6,3+Math.floor((day-1)/2));
     count=0;bay.visible=active;
     return active;
   }
@@ -44,7 +47,7 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
     if(j!==fleet.active||!canReturn(j))return false;
     fleet.release();
     j.returned=true;
-    j.root.position.set(bay.position.x+(count-1)*1.6,0,bay.position.z);
+    j.root.position.set(bay.position.x+(count-(goal-1)/2)*.8,0,bay.position.z+(count%2?-.9:.5));
     j.root.rotation.y=Math.PI;count++;
     if (hitsBox(player.x,player.z,.36)){
       const entry=bay.position.z+2.15;
@@ -88,5 +91,7 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
     }
     $('pdaHint').textContent=day+'일차 · 외곽의 빈 자키를 출고 옆 노란 선에 반납';
   }
-  return {assign,begin,canReturn,receive,guide,pda,get active(){return active;},get count(){return count;},goal,bay};
+  // 파지로 대신한 만큼 회수 대수를 덜어 줍니다.
+  function relieve(n){goal=Math.max(count,goal-Math.max(0,n));}
+  return {assign,begin,canReturn,receive,guide,pda,relieve,get active(){return active;},get count(){return count;},get goal(){return goal;},bay};
 };
