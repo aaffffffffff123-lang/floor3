@@ -515,7 +515,7 @@ input[type=range]{width:140px}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="pallet-jack.js?v=rollers2"></script>
-<script src="jack-recovery.js?v=goal1"></script>
+<script src="jack-recovery.js?v=roster1"></script>
 <script src="jack-spotters.js?v=close2"></script>
 <script>
 (function () {
@@ -602,6 +602,31 @@ var jackFleet, jackShift, jackWatch, jackSeeds = [];
 var shiftParam = new URLSearchParams(location.search).get('shift');
 var firstShift = location.hash.indexOf('#paji-')===0 ? 'picking' :
   (shiftParam==='jack-recovery' ? 'recovery' : shiftParam==='das' ? 'das' : null);
+// 한 근무자가 열흘 동안 맡을 공정별 횟수. 같은 날의 배정은 한 번만 집계합니다.
+var shiftWeights = {picking: 5, das: 3, recovery: 2};
+var shiftCounts, assignedDay, assignedShift;
+function shiftForToday() {
+  if (assignedDay === DAY) return assignedShift;
+
+  var next = firstShift;
+  firstShift = null;
+  if (!next && DAY === 1) next = Math.random() < shiftWeights.recovery / 10 ? 'recovery' : 'picking';
+  if (!next) {
+    var bestScore = -Infinity;
+    Object.keys(shiftWeights).forEach(function (shift) {
+      if (shift !== 'picking' && shift === assignedShift) return;
+      // 부족한 횟수가 비슷할 때만 순서를 섞습니다.
+      var deficit = DAY * shiftWeights[shift] / 10 - shiftCounts[shift];
+      var score = deficit + Math.random() * .3;
+      if (score > bestScore) { bestScore = score; next = shift; }
+    });
+  }
+  assignedShift = next;
+  assignedDay = DAY;
+  shiftCounts[next]++;
+  return next;
+}
+
 var shipping = false;
 var overCalled = false, overWait = 0;
 var paused = false;
@@ -1363,16 +1388,12 @@ window.addEventListener('message', function (e) {
  * 분배 근무 — 출근하면 피킹 대신 분배 라인에 배정되는 날이 있습니다.
  *  분배 화면은 das.html 이 따로 그립니다. 여기서는 구역과 배정, 결과 처리만 합니다.
  * ══════════════════════════════════════════════════════════ */
-var dasShift = { active:false, lastDay:0, left:0, total:0, phase:0, placed:0, broken:0, missorts:0 };
+var dasShift = { active:false, left:0, total:0, phase:0, placed:0, broken:0, missorts:0 };
 var dasFrame = null, dasGate = null, dasLamps = [];
 function dasTotal(day){ return Math.min(54, 34 + 2*day); }
-function assignDas(day, override){
-  if(day<=1 && override!=='das')dasShift.lastDay=0;
-  var on = override==='das' || (!override && day>1 && !jackShift.active && dasShift.lastDay!==day-1 && Math.random()<.3);
-  if(jackShift.active)on=false;
-  dasShift.active=on; if(on)dasShift.lastDay=day;
+function beginDas(day, shift){
+  dasShift.active = shift === 'das';
   dasShift.total=dasShift.left=dasTotal(day); dasShift.phase=0; dasShift.placed=0; dasShift.broken=0; dasShift.missorts=0;
-  return on;
 }
 function buildDasZone(){
   var xs=[-21,-28,-14,-35,-42,35,42], z=-87.2;
@@ -3878,6 +3899,9 @@ function routeSec(items, startX, C, startZ, dropX) {
 
 function newIdent() {
   DAY = 1;
+  shiftCounts = {picking: 0, das: 0, recovery: 0};
+  assignedDay = 0;
+  assignedShift = null;
   lastArea = null;
   WHO = '익명' + (100 + Math.floor(Math.random() * 900));
   lastRec = null;
@@ -6228,8 +6252,8 @@ function jackDeadline(count){
 }
 function resetRun() {
   jackWatch.cancel();$('jackActions').hidden=true;$('yardGuide').hidden=true;
-  var shiftOverride=firstShift;firstShift=null;
-  jackShift.begin(DAY,shiftOverride);assignDas(DAY,shiftOverride);layJacks();
+  var shift = shiftForToday();
+  jackShift.begin(DAY, shift); beginDas(DAY, shift); layJacks();
   if(dasFrame){dasFrame.remove();dasFrame=null;}
   $('pdaTitle').textContent=jackShift.active?'자키 회수 지시':dasShift.active?'분배 지시':'피킹 리스트';
   paused = false; $('pausePanel').hidden = true;
@@ -6446,7 +6470,7 @@ function init() {
   function showStar(on) { $('introBoard').classList.toggle('hide', !on); }
   $('startBtn').addEventListener('click', function () {
     // 안내문은 첫 근무에만 붙어 있습니다
-    if (DAY > 1 || jackShift.assign(DAY,firstShift)) { showStar(false); Snd.init(); Snd.warm(); start(); }
+    if (DAY > 1 || shiftForToday() === 'recovery') { showStar(false); Snd.init(); Snd.warm(); start(); }
     else showNote();
   });
   // 키패드

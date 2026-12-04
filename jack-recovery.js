@@ -23,16 +23,9 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
   board.position.set(0,1.55,-1.65);bay.add(board);
   const pole=new T.Mesh(new T.BoxGeometry(.065,1.37,.065),new T.MeshLambertMaterial({color:0x66665d}));
   pole.position.set(0,.69,-1.65);bay.add(pole);
-  let active=false,count=0,assignedDay=0;
-  function assign(day,override) {
-    if(day!==assignedDay){
-      active=override==='recovery' || (override!=='picking' && override!=='das' && !(active && assignedDay===day-1) && Math.random()<.20);
-      assignedDay=day;
-    }
-    return active;
-  }
-  function begin(day,override) {
-    assign(day,override);
+  let active=false,count=0;
+  function begin(day,shift) {
+    active = shift === 'recovery';
     // 3대로 시작해 이틀마다 한 대씩, 6대까지 늘어납니다.
     goal=Math.min(6,3+Math.floor((day-1)/2));
     count=0;bay.visible=active;
@@ -93,5 +86,5 @@ window.createJackRecovery = function (scene, fleet, hitsBox, startX) {
   }
   // 파지로 대신한 만큼 회수 대수를 덜어 줍니다.
   function relieve(n){goal=Math.max(count,goal-Math.max(0,n));}
-  return {assign,begin,canReturn,receive,guide,pda,relieve,get active(){return active;},get count(){return count;},get goal(){return goal;},bay};
+  return {begin,canReturn,receive,guide,pda,relieve,get active(){return active;},get count(){return count;},get goal(){return goal;},bay};
 };
