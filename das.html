@@ -39,6 +39,14 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:no
 #stickBase,#stickKnob{position:fixed;border-radius:50%;pointer-events:none;display:none;transform:translate(-50%,-50%)}
 #stickBase{width:118px;height:118px;border:1.5px solid rgba(255,255,255,.3);background:rgba(0,0,0,.2)}
 #stickKnob{width:52px;height:52px;background:rgba(255,255,255,.3)}
+#tierControls{position:fixed;right:calc(12px + env(safe-area-inset-right));bottom:calc(clamp(16px,8vh,64px) + env(safe-area-inset-bottom));
+  z-index:3;display:grid;gap:6px;margin:0;padding:0;border:0;min-width:0;touch-action:none}
+#tierControls[hidden]{display:none}
+#tierControls button{width:clamp(60px,15vw,76px);height:clamp(46px,7vh,58px);margin:0;padding:0;border:1px solid #969da2;
+  border-radius:7px;background:rgba(25,30,34,.88);color:#f2f3ef;font:700 16px/1 system-ui,sans-serif;touch-action:none}
+#tierControls button:active{background:#505b63}
+#tierControls:disabled{opacity:.48}
+#tierControls:not([hidden]) ~ #hint{left:calc(12px + env(safe-area-inset-left));right:calc(96px + env(safe-area-inset-right));max-width:none;transform:none}
 #pauseBtn{position:fixed;right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:40px;height:40px;border-radius:50%;
   border:1px solid rgba(255,255,255,.34);background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;gap:4px;padding:0;cursor:pointer;z-index:5}
 #pauseBtn i{display:block;width:4px;height:13px;border-radius:1px;background:#fff}
@@ -69,6 +77,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:no
 <div id="top"><div id="bar"><div id="barFill"></div></div><div id="row"><span id="tl"></span><span id="pips"></span></div></div>
 <div id="breath"><span>숨</span><div><i id="breathFill"></i></div></div>
 <div id="audit"><span id="auditText"></span><div><i id="auditFill"></i></div></div>
+<fieldset id="tierControls" aria-label="선반 단 선택" hidden disabled>
+  <button type="button" data-tier="2">상단</button>
+  <button type="button" data-tier="1">중단</button>
+  <button type="button" data-tier="0">하단</button>
+</fieldset>
 <div id="hint"></div>
 <div id="banner"></div>
 <div id="yell">야!!!!</div>
@@ -798,6 +811,14 @@ function labelTexture(text, fg, bg) {
     g.fillText(text, w / 2, h / 2 + 3);
   });
 }
+// 램프 색과 구분되는 옅은 테두리로 손이 닿는 열 전체를 표시합니다.
+var columnGuide = new THREE.Mesh(new THREE.PlaneGeometry(COL_PITCH - .06, 2.52), basic(0xffffff, {
+  map: canvasTexture(64, 192, function (g, w, h) {
+    g.fillStyle = 'rgba(226,234,237,.05)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(226,234,237,.72)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+  }), transparent: true, depthWrite: false
+}));
+columnGuide.position.set(0, 1.37, .43); columnGuide.visible = false; scene.add(columnGuide);
 var COL_NAMES = 'ABCDEF';
 function colX(c) { return (c - (COLS - 1) / 2) * COL_PITCH; }
 (function buildRack() {
@@ -1276,7 +1297,7 @@ function setMark(cell, kind) {
 }
 var farT = 0;
 function action(cell) {
-  if (paused || putCooldown > 0 || !cell) return;
+  if (paused || glLost || document.hidden || putCooldown > 0 || !cell) return;
   Snd.init();
   if (state !== 'run' && state !== 'audit') return;
   if (!inReach(cell)) {
@@ -1292,6 +1313,18 @@ function cellAt(clientX, clientY) {
   caster.setFromCamera(ndc, camera);
   var hits = caster.intersectObjects(hitMeshes, false);
   return hits.length ? hits[0].object.userData.cell : null;
+}
+var tierControls = $('tierControls');
+var touchTiers = navigator.maxTouchPoints > 0 || window.matchMedia('(any-pointer: coarse)').matches;
+function updateTierControls() {
+  var active = !paused && !glLost && (state === 'run' || state === 'audit');
+  var col = active ? columnInReach() : -1;
+  columnGuide.visible = col >= 0;
+  if (col >= 0) columnGuide.position.x = colX(col);
+  var hide = !active || !touchTiers;
+  if (tierControls.hidden !== hide) tierControls.hidden = hide;
+  var disabled = col < 0 || (!held.length && state !== 'audit');
+  if (tierControls.disabled !== disabled) tierControls.disabled = disabled;
 }
 function tierAction(tier) {
   var c = columnInReach(); if (c < 0) return;
@@ -1312,7 +1345,7 @@ function startAudit() {
   state = 'audit'; auditTotal = auditLeft = Math.min(30, 11 + 6 * missorts);
   cells.forEach(function (c) { if (c.short > 0) setMark(c, 'short'); });
   $('audit').classList.add('on'); $('breath').classList.remove('on'); paintAudit();
-  banner('수량이 안 맞습니다', missorts + '개가 다른 칸에 있습니다 · 칸을 눌러 찾기', true, 2600);
+  banner('수량이 안 맞습니다', missorts + '개가 다른 칸에 있습니다 · ' + (touchTiers ? '선반 앞에서 단을 골라 확인' : '칸을 선택해 확인'), true, 2600);
   Snd.alarm();
   boss = makeSupervisor(XL + 1.6, 9.2); boss.shadow = blob(1.15); boss.gesture = 0; boss.addressing = false;
 }
@@ -1342,6 +1375,7 @@ var stick = { id: null, ox: 0, oy: 0, x: 0, y: 0, t: 0, moved: false };
 cv.addEventListener('pointerdown', function (e) {
   Snd.init();
   if (e.pointerType === 'mouse') { action(cellAt(e.clientX, e.clientY)); return; }
+  if (e.pointerType === 'touch') touchTiers = true;
   if (stick.id !== null) { action(cellAt(e.clientX, e.clientY)); return; }      // 다른 손가락으로 칸을 치면 넣기
   stick.id = e.pointerId; stick.ox = stick.x = e.clientX; stick.oy = stick.y = e.clientY; stick.t = performance.now(); stick.moved = false;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1358,10 +1392,20 @@ cv.addEventListener('pointermove', function (e) {
 });
 function stickUp(e) {
   if (e.pointerId !== stick.id) return;
-  if (!stick.moved && performance.now() - stick.t < 300) action(cellAt(stick.ox, stick.oy));   // 짧게 톡 치면 그 칸에 넣기
+  if (e.type === 'pointerup' && !stick.moved && performance.now() - stick.t < 300) action(cellAt(stick.ox, stick.oy));   // 짧게 톡 치면 그 칸에 넣기
   stick.id = null; $('stickBase').style.display = $('stickKnob').style.display = 'none';
 }
 cv.addEventListener('pointerup', stickUp); cv.addEventListener('pointercancel', stickUp);
+// 이동 손가락을 누른 상태에서 두 번째 손가락도 즉시 동작해야 합니다.
+function pressTier(e) {
+  if (tierControls.hidden || tierControls.disabled || e.target.dataset.tier === undefined) return;
+  if (e.type === 'click' && e.detail !== 0) return; // 포인터는 누르는 순간 이미 처리했습니다.
+  if (e.type === 'pointerdown' && e.button !== 0) return;
+  e.preventDefault();
+  tierAction(Number(e.target.dataset.tier));
+}
+tierControls.addEventListener('pointerdown', pressTier);
+tierControls.addEventListener('click', pressTier); // 키보드·보조기기 활성화
 addEventListener('keydown', function (e) {
   if (e.code === 'KeyP' || e.code === 'Escape') { setPaused(!paused); return; }
   if (e.repeat) return;
@@ -1554,6 +1598,7 @@ function tick() {
   if (glLost) return;
   var dt = Math.min(clock.getDelta(), .05);
   if (!paused && !document.hidden) update(dt);
+  updateTierControls();
   renderer.render(scene, camera);
 }
 
@@ -1562,7 +1607,7 @@ function begin() {
   if (state !== 'wait') return;
   Snd.init(); state = 'run'; nextThrow = 1.5; clock.getDelta();
   $('panel').hidden = true; $('fade').style.opacity = 0;
-  hint(('ontouchstart' in window) ? '표시된 자리에서 받고 · 선반 앞에서 불 켜진 칸을 톡' : '방향키 이동 · 표시된 자리에서 받고 · 선반 앞에서 불 켜진 칸 클릭 (또는 1·2·3 = 아래·가운데·위 단)', 5200);
+  hint(touchTiers ? '드래그로 이동 · 선반 앞에서 오른쪽 버튼으로 단 선택' : '방향키 이동 · 표시된 자리에서 받고 · 선반 앞에서 불 켜진 칸 클릭 (또는 1·2·3 = 아래·가운데·위 단)', 5200);
 }
 function setPaused(on) {
   if (state === 'end' && on) return;
@@ -1588,7 +1633,7 @@ addEventListener('message', function (e) {
 var lostTimer = 0;
 function showReload() { $('reload').classList.add('on'); }
 cv.addEventListener('webglcontextlost', function (e) {
-  e.preventDefault(); glLost = true; clearTimeout(lostTimer);
+  e.preventDefault(); glLost = true; releaseInput(); updateTierControls(); clearTimeout(lostTimer);
   lostTimer = setTimeout(function () { if (glLost && !document.hidden) showReload(); }, 3000);
 });
 cv.addEventListener('webglcontextrestored', function () {
