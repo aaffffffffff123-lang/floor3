@@ -269,6 +269,16 @@ input[type=range]{width:140px}
   min-height:100%;text-align:left}
 #smsLog{font-family:'Nanum Gothic Coding';font-size:11px;color:#4d545c;letter-spacing:.02em;
   margin-bottom:20px}
+#smsWrap [hidden]{display:none}
+#shiftApply{margin:auto 0;padding:0 0 32px;border:0}
+#shiftApply legend{font:700 18px 'Gothic A1',sans-serif;color:#e7eaed;margin-bottom:14px;padding:0}
+#shiftApply .choices{display:flex;gap:10px}
+#shiftApply button{flex:1;min-height:48px;background:#17191c;border:1px solid #50565d;border-radius:4px;
+  font:700 16px 'Gothic A1',sans-serif;color:#e7eaed;cursor:pointer}
+#shiftApply button:active{background:#30353b}
+#smsSent{align-self:flex-end;max-width:85%;margin-bottom:14px;padding:10px 15px;border-radius:18px 18px 4px 18px;
+  background:#234a74;color:#f2f4f6;font:15px/1.5 'Gothic A1',sans-serif}
+#smsIncoming:not([hidden]){flex:1;display:flex;flex-direction:column}
 #smsBubble{background:#3b3f45;border-radius:20px;padding:17px 18px}
 #smsBody{font-family:'Gothic A1';font-size:15px;line-height:1.62;color:#f2f4f6;
   white-space:pre-wrap;word-break:break-word}
@@ -418,17 +428,24 @@ input[type=range]{width:140px}
 <div class="panel sms-panel hide" id="clear">
   <div id="smsWrap">
     <div id="smsLog"><span id="clearTime">—</span></div>
-    <div id="smsBubble"><div id="smsBody"></div></div>
-    <div id="smsMeta"><span>MMS</span><span id="smsTime">—</span></div>
-    <div id="smsReply">
-      <div id="smsInput" class="ph">회신</div>
-      <button id="smsSend" aria-label="전송">&#10148;</button>
-    </div>
-    <div id="pad">
-      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
-      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
-      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-      <button data-k="*">*</button><button data-k="0">0</button><button data-k="C">&#9003;</button>
+    <fieldset id="shiftApply">
+      <legend>다음 근무 지원</legend>
+      <div class="choices"><button type="button" id="applyPicking">피킹</button><button type="button" id="applyDas">분배</button></div>
+    </fieldset>
+    <div id="smsSent" hidden></div>
+    <div id="smsIncoming" hidden>
+      <div id="smsBubble"><div id="smsBody"></div></div>
+      <div id="smsMeta"><span>MMS</span><span id="smsTime">—</span></div>
+      <div id="smsReply">
+        <div id="smsInput" class="ph">회신</div>
+        <button id="smsSend" aria-label="전송">&#10148;</button>
+      </div>
+      <div id="pad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="*">*</button><button data-k="0">0</button><button data-k="C">&#9003;</button>
+      </div>
     </div>
   </div>
 </div>
@@ -602,28 +619,41 @@ var jackFleet, jackShift, jackWatch, jackSeeds = [];
 var shiftParam = new URLSearchParams(location.search).get('shift');
 var firstShift = location.hash.indexOf('#paji-')===0 ? 'picking' :
   (shiftParam==='jack-recovery' ? 'recovery' : shiftParam==='das' ? 'das' : null);
-// 한 근무자가 열흘 동안 맡을 공정별 횟수. 같은 날의 배정은 한 번만 집계합니다.
-var shiftWeights = {picking: 5, das: 3, recovery: 2};
-var shiftCounts, assignedDay, assignedShift;
+// 다음 근무에만 희망을 반영합니다. 부족분은 목표 근무일 수와 실제 배정 횟수의 차이입니다.
+var shiftDebt, lastDasDay, lastRecoveryDay, assignedDay, assignedShift, nextShiftPreference;
 function shiftForToday() {
   if (assignedDay === DAY) return assignedShift;
 
+  var pickingWeight = nextShiftPreference === 'picking' ? 10 : 5;
+  var dasWeight = nextShiftPreference === 'das' ? 6 : 3;
+  var dasShare = .8 * dasWeight / (pickingWeight + dasWeight);
+  var shares = {picking: .8 - dasShare, das: dasShare, recovery: .2};
   var next = firstShift;
-  firstShift = null;
-  if (!next && DAY === 1) next = Math.random() < shiftWeights.recovery / 10 ? 'recovery' : 'picking';
+  firstShift = nextShiftPreference = null;
+
+  if (!next && DAY === 1) next = Math.random() < shares.recovery ? 'recovery' : 'picking';
   if (!next) {
-    var bestScore = -Infinity;
-    Object.keys(shiftWeights).forEach(function (shift) {
-      if (shift !== 'picking' && shift === assignedShift) return;
-      // 부족한 횟수가 비슷할 때만 순서를 섞습니다.
-      var deficit = DAY * shiftWeights[shift] / 10 - shiftCounts[shift];
-      var score = deficit + Math.random() * .3;
-      if (score > bestScore) { bestScore = score; next = shift; }
-    });
+    if (DAY >= (lastDasDay ? lastDasDay + 5 : 3)) next = 'das';
+    else if (DAY >= (lastRecoveryDay ? lastRecoveryDay + 8 : 4)) next = 'recovery';
+    else {
+      var picking = shares.picking * Math.pow(2, shiftDebt.picking);
+      var das = assignedShift === 'das' ? 0 : shares.das * Math.pow(2, shiftDebt.das);
+      var recovery = assignedShift === 'recovery' ? 0 : shares.recovery * Math.pow(2, shiftDebt.recovery);
+      var roll = Math.random() * (picking + das + recovery);
+      if (roll < picking) next = 'picking';
+      else if (roll < picking + das) next = 'das';
+      else next = 'recovery';
+    }
   }
+  // 장기간 한 공정에 지원해도 과거의 부족분이 다음 지원을 압도하지 않게 합니다.
+  Object.keys(shares).forEach(function (shift) {
+    var debt = shiftDebt[shift] + shares[shift] - (shift === next ? 1 : 0);
+    shiftDebt[shift] = Math.max(-2, Math.min(2, debt));
+  });
+  if (next === 'das') lastDasDay = DAY;
+  if (next === 'recovery') lastRecoveryDay = DAY;
   assignedShift = next;
   assignedDay = DAY;
-  shiftCounts[next]++;
   return next;
 }
 
@@ -3899,7 +3929,9 @@ function routeSec(items, startX, C, startZ, dropX) {
 
 function newIdent() {
   DAY = 1;
-  shiftCounts = {picking: 0, das: 0, recovery: 0};
+  shiftDebt = {picking: 0, das: 0, recovery: 0};
+  lastDasDay = lastRecoveryDay = 0;
+  nextShiftPreference = null;
   assignedDay = 0;
   assignedShift = null;
   lastArea = null;
@@ -4731,10 +4763,6 @@ function cleared() {
   Snd.hush(); Snd.setHum(0);
   try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
 
-  // 문자 알림음. 싸구려로 두 번.
-  Snd.tone(1046, 0.05, 0.12, 'sine');
-  setTimeout(function () { Snd.tone(1318, 0.07, 0.12, 'sine'); }, 130);
-
   $('jackActions').hidden=true;$('yardGuide').hidden=true;
   $('clearTime').textContent = pajiDayEnd ? (jackShift.active||dasShift.active ? '' : '오더 ' + order.no + ' · ') + DAY + '일차 마감 · 파지 롤테이너 5대' :
     jackShift.active ? DAY+'일차 마감 · 자키 '+jackShift.count+'대 회수 · '+Math.round(elapsed)+'초' :
@@ -4742,6 +4770,25 @@ function cleared() {
     '오더 ' + order.no + ' · ' + DAY + '일차 마감 · 처리 시간 ' + elapsed.toFixed(1) + '초' + (penalty ? ' · 오피킹 ' + (penalty / 12) + '회' : '');
   pajiDayEnd = false;
 
+  $('shiftApply').hidden = false;
+  $('smsSent').hidden = true;
+  $('smsIncoming').hidden = true;
+  padSet('');
+  $('clear').classList.remove('hide');
+  $('introBoard').classList.add('hide');
+}
+
+function sendShiftApplication(shift) {
+  if (state !== 'over' || $('clear').classList.contains('hide') || $('shiftApply').hidden) return;
+  nextShiftPreference = shift;
+  $('shiftApply').hidden = true;
+  $('smsSent').textContent = shift === 'das' ? '분배 지원합니다' : '피킹 지원합니다';
+  $('smsSent').hidden = false;
+  setTimeout(showShiftConfirmation, 650);
+}
+
+function showShiftConfirmation() {
+  if (!nextShiftPreference || state !== 'over' || $('clear').classList.contains('hide')) return;
   var now = new Date();
   var h = now.getHours(), ap = h < 12 ? '오전' : '오후';
   var h12 = h % 12; if (h12 === 0) h12 = 12;
@@ -4753,9 +4800,10 @@ function cleared() {
     '"""■■/■■ (■) 안남3팀 항온OB 풀타임 확정자 대상 확인 문자""\n\n' +
     '셔틀탑승 완료 후 """"1""""로\n문자 회신 부탁드립니다.';
 
-  padSet('');
-  $('clear').classList.remove('hide');
-  $('introBoard').classList.add('hide');
+  $('smsIncoming').hidden = false;
+  // 문자 알림음. 싸구려로 두 번.
+  Snd.tone(1046, 0.05, 0.12, 'sine');
+  setTimeout(function () { Snd.tone(1318, 0.07, 0.12, 'sine'); }, 130);
 }
 
 /* 키패드 — 1을 회신해야 다음 근무가 시작됩니다 */
@@ -6473,16 +6521,19 @@ function init() {
     if (DAY > 1 || shiftForToday() === 'recovery') { showStar(false); Snd.init(); Snd.warm(); start(); }
     else showNote();
   });
+  $('applyPicking').addEventListener('click', function () { sendShiftApplication('picking'); });
+  $('applyDas').addEventListener('click', function () { sendShiftApplication('das'); });
   // 키패드
   $('pad').addEventListener('click', function (e) {
     var k = e.target && e.target.getAttribute && e.target.getAttribute('data-k');
-    if (!k) return;
+    if (!k || $('smsIncoming').hidden) return;
     Snd.tone(k === 'C' ? 620 : 940, 0.04, 0.09, 'sine');
     if (k === 'C') padSet(padVal.slice(0, -1));
     else if (padVal.length < 6) padSet(padVal + k);
   });
   $('smsSend').addEventListener('click', function () {
-    if (padVal !== '1') return;
+    if (padVal !== '1' || state !== 'over' || $('smsIncoming').hidden) return;
+    padSet('');
     DAY += 1;
     ['intro', 'clear', 'report', 'fact', 'note', 'board'].forEach(function (id) {
       $(id).classList.add('hide');
@@ -6499,7 +6550,7 @@ function init() {
     if (lastRec) { saveRecordName(); return; }
     if ((state === 'play' || state === 'paji' || state === 'maze' || state === 'dispatch' || state === 'intercept') && elapsed > 30)
       departureRecord = mark(DAY, 'quit');
-    else if (state === 'over' && !$('clear').classList.contains('hide'))
+    else if (state === 'over' && !$('clear').classList.contains('hide') && !$('smsIncoming').hidden)
       departureRecord = mark(DAY + 1, 'noshow');
   });
   window.addEventListener('pageshow', function (e) {
