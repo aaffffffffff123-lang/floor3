@@ -1391,7 +1391,7 @@ function exitMaze(hadPda) {
   var cartAt = !cart.parked ? '' : cart.gate == null ? '카트는 장비를 잡았던 자리에 있습니다' : cart.gate === out ? '카트를 두고 온 입구로 나왔습니다' : cart.gate === mazeFrom ? '카트는 들어간 입구에 있습니다' : '카트는 처음 두고 온 입구에 있습니다';
   if (hadPda && !pdaUsedToday) {
     pdaUsedToday = true;
-    if (!assignment && !leftDesk && order && !order.done) {
+    if (!assignment && !leftDesk && order && !shipping) {
       var pending = order.items.slice(order.cur).filter(function (it) { return !it.done; });
       var start = cart.parked ? cart : player;
       var remaining = routeSec(pending, start.x, conf(DAY), start.z, dropZone ? dropZone.x : start.x);
@@ -1399,7 +1399,8 @@ function exitMaze(hadPda) {
       cart.recovery = walkSec ? { left: walkSec, nearest: distance, turnCredit: RECOVERY_TURN_SEC } : null;
       overCalled = false; overWait = 0; managerCooldown = Math.max(managerCooldown, 6);
       if (manager && manager.mode === 'chase') { manager.mode = 'search'; manager.age = 0; }
-      hint('주운 PDA 반납 · 피킹 시간이 다시 잡혔습니다' + (cartAt ? ' · ' + cartAt : ''), 3400);
+      var timeLabel = order.done ? '출고 복귀 시간' : '피킹 시간';
+      hint('주운 PDA 반납 · ' + timeLabel + '이 다시 잡혔습니다' + (cartAt ? ' · ' + cartAt : ''), 3400);
       return;
     }
   }
