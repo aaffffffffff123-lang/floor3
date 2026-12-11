@@ -55,12 +55,19 @@ body.ready #deskToggle{z-index:5}
 #arcadeFace{position:fixed;z-index:9;left:calc(2px + env(safe-area-inset-left));top:calc(2px + env(safe-area-inset-top));display:block;width:40px;height:40px;padding:6px;line-height:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #arcadeFace svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 1.5px #000) drop-shadow(1px 2px 2px rgba(0,0,0,.6))}
 #arcadeFace:active svg{transform:scale(.88)}
+[data-floor-language]{font:600 14px/1.25 system-ui,sans-serif;color:#edf0f4;background:#1a222c;border:1px solid #596572;border-radius:5px;padding:6px 8px;max-width:100%;min-height:32px;cursor:pointer;touch-action:manipulation}
+#pausePanel [data-floor-language],#panel [data-floor-language]{display:block;margin:10px auto}
+#splash .localized-logo{display:none}
+html:not(:lang(ko)) #splash h1 svg{display:none}
+html:not(:lang(ko)) #splash .localized-logo{display:block;text-align:center;text-wrap:balance;color:#efd19b;font:900 clamp(36px,11vw,78px)/1 system-ui,sans-serif;text-shadow:3px 4px #71412b}
 </style>
+<script src="floor3-messages.js"></script>
+<script src="floor3-i18n.js"></script>
 </head>
 <body class="ready">
 <audio id="entranceCue" preload="none" src="audio/paji-ninja-intro.mp3"></audio>
 <canvas id="world" aria-label="박스 테이프를 손가락이나 마우스로 그어 자르는 3D 작업대"></canvas><div id="shade"></div><canvas id="fx" aria-hidden="true"></canvas>
-<div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>박스도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div><header><div class="tools"><div class="metrics" id="hudMeters"><span class="count roll">롤테이너 <b id="rollNo">1</b><em>/5</em></span><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span><span class="count stock" id="stockMeter" hidden>회수 <b id="stock">0</b></span></div><button type="button" id="pauseBtn" aria-label="일시정지"><i></i><i></i></button><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
+<div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>박스도 멈춰 있습니다.</p><select data-floor-language aria-label="언어"></select><button type="button" id="pauseGo">계속하기</button></div></div><header><div class="tools"><div class="metrics" id="hudMeters"><span class="count roll">롤테이너 <b id="rollNo">1</b><em>/5</em></span><span class="count">적재 <b id="loaded">00</b><em>/30</em></span><span class="count miss">밀림 <b id="missed">0</b><em>/5</em></span><span class="count stock" id="stockMeter" hidden>회수 <b id="stock">0</b></span></div><button type="button" id="pauseBtn" aria-label="일시정지"><i></i><i></i></button><button type="button" id="sound" aria-label="소리 끄기" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><g class="on"><path d="M15 8q4 4 0 8m3-11q7 7 0 14"/></g><path class="off" d="m16 9 5 6m0-6-5 6"/></svg></button></div></header>
 <button type="button" id="deskToggle">자리 뜨기</button><footer><p id="help" role="status">박스 바닥 테이프 자국을 따라 그으세요.</p><button id="again" type="button" hidden>다시 작업하기</button></footer>
 <section id="rollPanel" hidden aria-live="polite"><h2 id="rollTitle">롤테이너 1대 완료</h2><p id="rollStats"></p><p id="rollChain"></p><p id="rollNote"></p><div class="rollBtns"><button type="button" id="rollBack">피킹장 복귀</button><button type="button" id="rollMore">한 대 더</button></div></section>
 <section id="splash" aria-label="파지 닌자 시작 화면"><h1 aria-label="파지 NINJA"><svg xmlns="http://www.w3.org/2000/svg" viewBox="60 -5 490 355" role="img" aria-label="파지 NINJA" preserveAspectRatio="xMidYMid meet">
@@ -81,7 +88,7 @@ body.ready #deskToggle{z-index:5}
 <use href="#offcut-ink" transform="translate(0.7 5.2)" fill="#4a251c"/>
 <use href="#offcut-ink" transform="translate(-2.3 2.6)" fill="#cb4b2c"/>
 <use href="#offcut-ink" fill="#f1e1b9"/>
-</g></svg></h1><p>뒤집혀 들어온 박스의 바닥 테이프를 그어 롤테이너를 채우세요.</p><button id="go" type="button">시작하기</button></section>
+</g></svg><span class="localized-logo">파지 NINJA</span></h1><p>뒤집혀 들어온 박스의 바닥 테이프를 그어 롤테이너를 채우세요.</p><select data-floor-language aria-label="언어"></select><button id="go" type="button">시작하기</button></section>
 <a id="arcadeFace" href="https://aaffffffffff123-lang.github.io/arcade/" target="_top" aria-label="혐규오락실 — 다른 게임 하러 가기" title="혐규오락실">
   <svg viewBox="0 0 48 48" aria-hidden="true">
     <path d="M24.00 2.84 C27.19 2.93 30.48 3.49 33.44 4.70 C36.39 5.91 39.79 7.65 41.72 10.08 C43.64 12.51 44.41 16.18 44.97 19.28 C45.53 22.39 45.73 25.72 45.08 28.74 C44.42 31.76 43.07 35.11 41.06 37.40 C39.05 39.69 35.87 41.15 33.03 42.47 C30.19 43.79 27.09 45.14 24.00 45.31 C20.91 45.47 17.40 44.72 14.49 43.46 C11.58 42.19 8.30 40.21 6.54 37.72 C4.78 35.22 4.45 31.57 3.93 28.51 C3.41 25.45 2.76 22.23 3.42 19.37 C4.08 16.52 6.10 13.90 7.91 11.36 C9.72 8.82 11.61 5.56 14.29 4.14 C16.97 2.72 20.81 2.75 24.00 2.84 Z" fill="#EFF1EC"/>
@@ -116,6 +123,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 -->
+<script>Floor3Locale.bind();</script>
 <script>
 /**
  * @license
@@ -221,6 +229,16 @@ function keepPixels(t){
     try{t.image=c.getContext('2d').getImageData(0,0,c.width,c.height);}catch(_){}};
   return t;
 }
+function printedTexture(w, h, paint) {
+  const initialSeed = seed;
+  const surface = texture(w, h, paint);
+  return Floor3Locale.artwork(surface, () => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const currentSeed = seed; seed = initialSeed;
+    try { paint(c.getContext('2d'), w, h); } finally { seed = currentSeed; }
+    return c;
+  });
+}
 function texture(w,h,paint) {
   const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});paint(g,w,h);
   const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return keepPixels(t);
@@ -256,7 +274,7 @@ Object.assign(sun.shadow.camera,{left:-7,right:7,top:6.5,bottom:-6.5,near:.2,far
 sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.013;sun.shadow.bias=-.00035;scene.add(sun);
 const fill=new THREE.DirectionalLight(0xbddeea,.52);fill.position.set(3,4,-5);scene.add(fill);
 function sign(p,text,w,h,bg,fg,x,y,z){
- const tex=texture(512,128,g=>{g.fillStyle=bg;g.fillRect(0,0,512,128);g.strokeStyle=fg;g.lineWidth=3;g.strokeRect(8,8,496,112);g.textAlign='center';g.textBaseline='middle';g.font='900 68px sans-serif';g.fillStyle=fg;g.fillText(text,256,69,465);});
+ const tex=printedTexture(512,128,g=>{g.fillStyle=bg;g.fillRect(0,0,512,128);g.strokeStyle=fg;g.lineWidth=3;g.strokeRect(8,8,496,112);g.textAlign='center';g.textBaseline='middle';g.font='900 68px sans-serif';g.fillStyle=fg;g.fillText(Floor3Locale.translate(text),256,69,465);});
  const s=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(0xffffff,{map:tex}));s.position.set(x,y,z);p.add(s);return s;
 }
 // Background and trolley bars are static. Bake each material into one draw call per object.
@@ -673,12 +691,13 @@ const audio={
 };
 function buzz(p){if(!audio.enabled)return;try{if(navigator.vibrate)navigator.vibrate(p);}catch(_){}}
 $('sound').onclick=()=>{audio.enabled=!audio.enabled;if(audio.enabled)audio.start();else audio.pause();
- $('sound').setAttribute('aria-pressed',String(audio.enabled));$('sound').setAttribute('aria-label',audio.enabled?'소리 끄기':'소리 켜기');};
+ $('sound').setAttribute('aria-pressed',String(audio.enabled));Floor3Locale.attr($('sound'), 'aria-label', audio.enabled?'소리 끄기':'소리 켜기');};
 
 // The cartons reach the desk upside down. Their tops were opened at the picking
 // line, so the taped bottom faces up and the printed side marks read upside down.
 function printTexture(variant){
- return texture(512,256,(g,w,h)=>{
+ const makeTexture = variant === 1 ? printedTexture : texture;
+ return makeTexture(512,256,(g,w,h)=>{
    g.fillStyle=['#b98656','#c2905d','#b07c4d'][variant];g.fillRect(0,0,w,h);
    for(let i=0;i<20000;i++){g.fillStyle=rand()<.54?'rgba(61,37,21,.10)':'rgba(255,236,181,.15)';g.fillRect(rand()*w,rand()*h,rand()*2+.45,rand()*1.4+.4);}
    for(let x=0;x<w;x+=4){g.fillStyle='rgba(94,64,38,'+(rand()*.06)+')';g.fillRect(x,0,1,h);}
@@ -691,7 +710,7 @@ function printTexture(variant){
      let x=330;while(x<462){const k=1+Math.floor(rand()*4);g.fillRect(x,78,k,26);x+=k+1+Math.floor(rand()*3);}
      g.font='10px monospace';g.fillText('031  0782  043',330,120);
    }else if(variant===1){
-     g.fillStyle='#b8322a';g.fillRect(28,150,170,58);g.fillStyle='#f3e6cf';g.font='900 34px sans-serif';g.fillText('취급주의',38,192);
+     g.fillStyle='#b8322a';g.fillRect(28,150,170,58);g.fillStyle='#f3e6cf';g.font='900 34px sans-serif';g.fillText(Floor3Locale.translate('취급주의'),38,192,150);
      g.strokeStyle='#4b4334';g.lineWidth=4;g.beginPath();g.moveTo(360,60);g.lineTo(410,60);g.lineTo(398,120);g.lineTo(372,120);g.closePath();g.stroke();
      g.beginPath();g.moveTo(385,120);g.lineTo(385,170);g.moveTo(366,172);g.lineTo(404,172);g.stroke();
      g.fillStyle='#4b4334';g.font='bold 30px sans-serif';g.fillText('↑',440,120);g.fillText('↑',462,120);
@@ -710,8 +729,8 @@ const tapeLip=mat(0xf0c27a,{roughness:.22,side:THREE.DoubleSide}),slitDark=mat(0
 const beadTex=texture(256,256,(g,w,h)=>{g.fillStyle='#f1f0ea';g.fillRect(0,0,w,h);
  for(let y=0;y<h;y+=9)for(let x=(y/9%2)*4.5;x<w;x+=9){g.fillStyle=rand()<.5?'rgba(180,182,170,.35)':'rgba(255,255,255,.8)';g.beginPath();g.arc(x+rand()*2,y+rand()*2,3.6+rand()*1.2,0,7);g.fill();}});
 const styroMat=mat(0xffffff,{map:beadTex,roughness:.96}),styroLid=mat(0xf6f5ef,{map:beadTex,roughness:.96});
-const iceLabel=texture(256,128,(g,w,h)=>{g.fillStyle='#e9f3f7';g.fillRect(0,0,w,h);g.fillStyle='#2a77b8';g.fillRect(0,0,w,34);
- g.fillStyle='#fff';g.font='900 24px sans-serif';g.fillText('냉장 · 아이스박스',12,25);g.fillStyle='#1f4f78';g.font='bold 20px sans-serif';g.fillText('재사용 회수',14,76);g.font='15px monospace';g.fillText('EPS  #6',14,108);});
+const iceLabel=printedTexture(256,128,(g,w,h)=>{g.fillStyle='#e9f3f7';g.fillRect(0,0,w,h);g.fillStyle='#2a77b8';g.fillRect(0,0,w,34);
+ g.fillStyle='#fff';g.font='900 24px sans-serif';g.fillText(Floor3Locale.translate('냉장 · 아이스박스'),12,25,232);g.fillStyle='#1f4f78';g.font='bold 20px sans-serif';g.fillText(Floor3Locale.translate('재사용 회수'),14,76);g.font='15px monospace';g.fillText('EPS  #6',14,108);});
 const iceLabelMat=mat(0xffffff,{map:iceLabel});
 
 const BINS=26;
@@ -1045,7 +1064,7 @@ function makeSupervisor(){
  const faceDecal=new THREE.Mesh(new THREE.CylinderGeometry(.152,.152,.2,24,1,true,-.68,1.36),faceMat);
  faceDecal.position.set(0,1.646,-.004);faceDecal.scale.x=.95;trunk.add(faceDecal);
  // A narrow strip of printed tape follows the hard hat forehead.
- const patchTex=texture(128,32,pen=>{pen.fillStyle='#d8daca';pen.fillRect(0,0,128,32);pen.fillStyle='#273e47';pen.font='bold 25px sans-serif';pen.textAlign='center';pen.textBaseline='middle';pen.fillText('관리',64,18);});
+ const patchTex=printedTexture(128,32,pen=>{pen.fillStyle='#d8daca';pen.fillRect(0,0,128,32);pen.fillStyle='#273e47';pen.font='bold 25px sans-serif';pen.textAlign='center';pen.textBaseline='middle';pen.fillText(Floor3Locale.translate('관리'),64,18);});
  const patch=new THREE.Mesh(new THREE.PlaneGeometry(.080,.020),new THREE.MeshLambertMaterial({map:patchTex,emissive:0x121414}));
  patch.position.set(0,1.847,.150);patch.rotation.x=-.12;trunk.add(patch);
  const left=supervisorArm(trunk,uniform,-1,false),right=supervisorArm(trunk,uniform,1,true);
@@ -1165,7 +1184,7 @@ function fits(len){return lineLength(len)<=LINE_LEN+1e-6;}
 function packTargets(){let s=0;for(const b of line){b.target=s+b.len/2;s+=b.len+GAP;}}
 function flyingGood(){let n=0;for(const f of flights)if(f.mode==='good')n++;return n;}
 function flashHelp(text,seconds){showHelp(text);helpUntil=tickTime+seconds;}
-function showHelp(s){help.hidden=!s;help.textContent=s;}
+function showHelp(s){help.hidden=!s;Floor3Locale.text(help, s);}
 
 // A carton joins the back of the row: pushed by the glove, carried from the trolley, or lifted from the floor.
 function enterLine(c,from){
@@ -1736,7 +1755,7 @@ function startRound(){
 function updatePanel(){
  const end=round==='won'||round==='lost',choice=round==='rolled'||round==='won';
  document.body.classList.toggle('result',end||choice);
- $('again').hidden=round!=='lost'||onShift;$('again').textContent=onShift?'확인서 작성':'다시 작업하기';
+ $('again').hidden=round!=='lost'||onShift;Floor3Locale.text($('again'), onShift?'확인서 작성':'다시 작업하기');
  $('splash').hidden=round!=='ready';$('go').hidden=round!=='ready';
  $('deskToggle').hidden=(round!=='live'&&round!=='lost'&&!(onShift&&round==='ready'))||(onShift&&round==='lost');
  $('rollNo').textContent=String(roll);updateStock();
@@ -1745,13 +1764,13 @@ function updatePanel(){
  const panel=$('rollPanel');panel.hidden=!choice;
  if(choice&&lastRecord){
    const final=round==='won',r=lastRecord;
-   $('rollTitle').textContent='롤테이너 '+rollsDone+'대 완료';
-   $('rollStats').textContent='걸린 시간 '+r.sec.toFixed(1)+'초'+(r.bestSec?(r.sec<r.bestSec?' · 최고 기록':' · 최고 '+r.bestSec.toFixed(1)+'초'):'');
-   $('rollChain').textContent='한 획 최다 '+r.chain+'개'+(r.bestChain?(r.chain>r.bestChain?' · 최고 기록':' · 최고 '+r.bestChain+'개'):'')+
-     (savedStock||lostStock?' · 재고 회수 '+savedStock+' · 버려진 재고 '+lostStock:'');
-   $('rollNote').textContent=final?'오늘 근무를 파지 작업으로 마칩니다.':
-     (onShift?'남은 '+JOB+' 물량의 '+rollsDone+'/5를 파지로 대신했습니다. 다음 롤테이너는 더 빨라집니다.':'다음 롤테이너는 더 빨라집니다.');
-   $('rollMore').hidden=final;$('rollBack').textContent=final?'퇴근하기':BACK;
+   Floor3Locale.text($('rollTitle'), '롤테이너 '+rollsDone+'대 완료');
+   Floor3Locale.text($('rollStats'), '걸린 시간 '+r.sec.toFixed(1)+'초'+(r.bestSec?(r.sec<r.bestSec?' · 최고 기록':' · 최고 '+r.bestSec.toFixed(1)+'초'):''));
+   Floor3Locale.text($('rollChain'), '한 획 최다 '+r.chain+'개'+(r.bestChain?(r.chain>r.bestChain?' · 최고 기록':' · 최고 '+r.bestChain+'개'):'')+
+     (savedStock||lostStock?' · 재고 회수 '+savedStock+' · 버려진 재고 '+lostStock:''));
+   Floor3Locale.text($('rollNote'), final?'오늘 근무를 파지 작업으로 마칩니다.':
+     (onShift?'남은 '+JOB+' 물량의 '+rollsDone+'/5를 파지로 대신했습니다. 다음 롤테이너는 더 빨라집니다.':'다음 롤테이너는 더 빨라집니다.'));
+   $('rollMore').hidden=final;Floor3Locale.text($('rollBack'), final?'퇴근하기':BACK);
  }
  const face=$('arcadeFace');if(face){const busy=round!=='ready'&&round!=='lost'&&round!=='won';face.target=busy?'_blank':'_top';if(busy)face.rel='noopener';else face.removeAttribute('rel');}
 }
@@ -1780,7 +1799,7 @@ function clearDesk(){
  for(const it of items)it.g.parent&&it.g.parent.remove(it.g);items.length=0;
  rush.state='off';rush.left=0;rush.fired=0;dolly.visible=false;
  boss.visible=false;boss.at=0;manager.g.visible=false;
- missCount=0;$('missed').textContent='0';document.querySelector('.count.miss').classList.remove('pop');
+ missCount=0;Floor3Locale.text($('missed'), '0');document.querySelector('.count.miss').classList.remove('pop');
  feederHand.visible=false;emptySince=-1;
 }
 function startSwap(){
@@ -1792,7 +1811,7 @@ function updateSwap(){
  const t=(tickTime-swapStart)/1.7;
  if(t<.5)cartOffset=7.5*smooth(t/.5);
  else{
-   if(decked.length){for(const c of decked)disposeBox(c);decked.length=0;loaded=0;$('loaded').textContent='00';}
+   if(decked.length){for(const c of decked)disposeBox(c);decked.length=0;loaded=0;Floor3Locale.text($('loaded'), '00');}
    cartOffset=7.5*(1-smooth((t-.5)/.5));
  }
  if(t>=1){
@@ -1885,7 +1904,7 @@ function restoreDesk(s){
  nextFeedAt=s.feed;emptySince=-1;
  round='live';audio.enabled=s.sound!==false;
  document.body.classList.replace('ready','running');$('sound').setAttribute('aria-pressed',String(audio.enabled));
- $('sound').setAttribute('aria-label',audio.enabled?'소리 끄기':'소리 켜기');
+ Floor3Locale.attr($('sound'), 'aria-label', audio.enabled?'소리 끄기':'소리 켜기');
  updateStock();
  away=true;outsideStamp=performance.now();updatePanel();return true;
 }
@@ -1979,7 +1998,7 @@ function restart(){
  emptyTote();
  loaded=issued=0;tickTime=0;kick=0;
  roll=1;rollsDone=0;savedStock=lostStock=styroCleared=0;musicOrigin=0;cartOffset=0;seedBase=(Math.random()*4294967295)>>>0;BEAT=60/tempo();
- $('loaded').textContent='00';updateStock();round='ready';nextFeedAt=Infinity;away=false;
+ Floor3Locale.text($('loaded'), '00');updateStock();round='ready';nextFeedAt=Infinity;away=false;
  document.body.classList.remove('result','running');document.body.classList.add('ready');
  placeFirst();startRound();
 }

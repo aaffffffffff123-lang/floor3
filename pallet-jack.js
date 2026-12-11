@@ -255,10 +255,13 @@ window.createFloorJacks = function (env, seeds) {
     j.heldFor=30;j.rideBanned=true;
     if(!j.tag){
       if(!custodyLabel){
-        const cv=document.createElement('canvas');cv.width=256;cv.height=96;
-        const ctx=cv.getContext('2d');ctx.fillStyle='#f4c55b';ctx.fillRect(0,0,256,96);
-        ctx.fillStyle='#332513';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText('탑승 금지',128,66);
-        custodyLabel=new T.MeshBasicMaterial({map:new T.CanvasTexture(cv),side:T.DoubleSide});
+        function drawCustodyLabel() {
+          const cv=document.createElement('canvas');cv.width=256;cv.height=96;
+          const ctx=cv.getContext('2d');ctx.fillStyle='#f4c55b';ctx.fillRect(0,0,256,96);
+          ctx.fillStyle='#332513';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(Floor3Locale.translate('탑승 금지'),128,66);
+          return cv;
+        }
+        custodyLabel=new T.MeshBasicMaterial({map:Floor3Locale.artwork(new T.CanvasTexture(drawCustodyLabel()), drawCustodyLabel),side:T.DoubleSide});
       }
       j.tag=new T.Mesh(new T.PlaneGeometry(.28,.105),custodyLabel);
       j.tag.position.set(0,.48,.078);j.handle.add(j.tag);

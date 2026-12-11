@@ -11,7 +11,7 @@ window.createJackSpotterWatch = function (env) {
   function clearSight(s,x,z){return !env.obstructed(s.x,s.z,x,z);}
   function notice(text){
     env.banner.hidden=!text;
-    if(env.banner.textContent!==text)env.banner.textContent=text;
+    if(Floor3Locale.source(env.banner)!==text)Floor3Locale.text(env.banner, text);
   }
   function cancel(){
     if(!witness)return;
