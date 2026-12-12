@@ -6125,7 +6125,11 @@ function robotScreen(r) {
   g.fillStyle = lost ? '#ffb04a' : '#5fe0ff'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center';
   g.fillText(Floor3Locale.translate(r.status), 80, 42, 150);
   g.font = '11px monospace'; g.fillStyle = lost ? '#a8743a' : '#3f8ca6';
-  g.fillText(lost ? 'NO ROUTE · ' + r.code : 'ORDER ' + r.code, 80, 70);
+  var label = lost ? 'NO ROUTE' : 'ORDER';
+  if (Floor3Locale.language !== 'ko' && Floor3Locale.language !== 'en') {
+    label = Floor3Locale.translate(lost ? '경로 없음' : '오더 번호');
+  }
+  g.fillText(label + (lost ? ' · ' : ' ') + r.code, 80, 70, 150);
   g.fillRect(14, 82, lost ? 30 + (r.code.charCodeAt(1) % 70) : 132 * r.load, 5);
   r.screen.needsUpdate = true;
 }
