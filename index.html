@@ -188,6 +188,17 @@ body:has(#intro:not(.hide)) #hud{visibility:hidden}
   border-bottom:5px solid #9ea3a6;border-radius:8px;font:800 21px 'Gothic A1',sans-serif;padding:15px 46px 13px;
   box-shadow:0 10px 26px rgba(0,0,0,.55)}
 #intro .btn#startBtn:active{transform:translate(-50%,3px);border-bottom-width:2px}
+/* 낮은 화면에서는 간판과 시작 버튼을 한 열에 배치한다. */
+@media (max-height:520px){
+  #intro{padding:calc(104px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));gap:clamp(16px,6vh,30px)}
+  #titleSign{margin-top:0;flex:none}
+  #titleSign .plate{padding:clamp(6px,2vh,12px) 14px}
+  #titleSign .zone{font-size:clamp(30px,10vh,48px);padding:2px 16px;border-width:2px}
+  #titleSign .rule{margin:6px 0}
+  #titleSign h1.name{font-size:clamp(18px,6vh,26px);padding:4px 10px}
+  #intro .btn#startBtn{position:relative;inset:auto;flex:none;transform:none;padding:10px 36px;font-size:19px}
+  #intro .btn#startBtn:active{transform:translateY(3px)}
+}
 #titleClock{position:absolute;z-index:1;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
   display:flex;align-items:baseline;gap:9px;color:#d8dde2;font-family:'Nanum Gothic Coding',monospace;
   background:rgba(8,10,13,.55);border:1px solid rgba(255,255,255,.14);border-radius:6px;padding:6px 12px}
@@ -358,12 +369,12 @@ html:not(:lang(ko)) #btnPick,html:not(:lang(ko)) #btnRead,html:not(:lang(ko)) #b
 html:lang(en) .doc-panel .doc td.k{min-width:64px}
 @media(max-width:360px){html:lang(en) #titleClock{gap:4px;padding:5px}html:lang(en) #titleClock span{max-width:51px}}
 </style>
-<script src="floor3-messages.js"></script>
+<script src="floor3-messages.js?v=b1be511137"></script>
 <script src="floor3-i18n.js"></script>
 </head>
 <body>
 <canvas id="cv"></canvas>
-<div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>피킹 시간도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div>
+<div id="pausePanel" hidden><div class="card"><h2>일시정지</h2><p>작업 시간도 멈춰 있습니다.</p><button type="button" id="pauseGo">계속하기</button></div></div>
 
 <div id="hud">
   <div id="vig"></div>
