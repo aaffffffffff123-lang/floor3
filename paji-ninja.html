@@ -71,6 +71,11 @@ body.ready #deskToggle{z-index:5}
 #splash .localized-logo{display:none}
 html:not(:lang(ko)) #splash h1 svg{display:none}
 html:not(:lang(ko)) #splash .localized-logo{display:block;text-align:center;text-wrap:balance;color:#efd19b;font:900 clamp(36px,11vw,78px)/1 system-ui,sans-serif;text-shadow:3px 4px #71412b}
+@supports not (inset: 0) {
+  #shade, #error, #fx, #splash, #splash::before, #pausePanel {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+}
 </style>
 <script src="floor3-messages.js"></script>
 <script src="floor3-i18n.js"></script>

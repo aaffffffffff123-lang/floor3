@@ -83,6 +83,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:no
   84%{opacity:1;transform:translate(-50%,-110%) rotate(-7deg) scale(1.05)}100%{opacity:0;transform:translate(-50%,-126%) rotate(-7deg) scale(1)}}
 [data-floor-language]{font:600 14px/1.25 system-ui,sans-serif;color:#edf0f4;background:#1a222c;border:1px solid #596572;border-radius:5px;padding:6px 8px;max-width:100%;min-height:32px;cursor:pointer;touch-action:manipulation}
 #pausePanel [data-floor-language],#panel [data-floor-language]{display:block;margin:10px auto}
+@supports not (inset: 0) {
+  .sheet, #reload, #fade {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+}
 </style>
 <script src="floor3-messages.js"></script>
 <script src="floor3-i18n.js"></script>

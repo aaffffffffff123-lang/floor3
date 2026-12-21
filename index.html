@@ -379,6 +379,29 @@ html:lang(en) #titleClock span{letter-spacing:0;font-size:10px}
 html:not(:lang(ko)) #btnPick,html:not(:lang(ko)) #btnRead,html:not(:lang(ko)) #btnRide{font-size:12px;line-height:1.05}
 html:lang(en) .doc-panel .doc td.k{min-width:64px}
 @media(max-width:360px){html:lang(en) #titleClock{gap:4px;padding:5px}html:lang(en) #titleClock span{max-width:51px}}
+@supports not (inset: 0) {
+  #hud,
+  #pausePanel,
+  #bossFace,
+  #vig,
+  #flash,
+  #burn,
+  .panel,
+  #titleFade,
+  #opts,
+  #note,
+  #poster,
+  #loading,
+  #pajiShift,
+  #mazeFrame,
+  #dasFrame,
+  #glReload {
+    top: 0; right: 0; bottom: 0; left: 0;
+  }
+  @media (max-height: 520px) {
+    #intro .btn#startBtn { top: auto; right: auto; bottom: auto; left: auto; }
+  }
+}
 </style>
 <script src="floor3-messages.js?v=b1be511137"></script>
 <script src="floor3-i18n.js"></script>
