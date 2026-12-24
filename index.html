@@ -6,6 +6,15 @@
 (function(){var k=/[?&](me|region)=/.test(location.search);
 try{k=k||/^(Asia\/Seoul|ROK)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)||/^KR/.test(localStorage.getItem('hg-country'))}catch(e){}
 document.write('<script src="/arcade/region.js"'+(k?'':' async')+'><\/script>')})();</script>
+<script>/* 시작에 필요한 파일을 하나라도 못 받으면 눌러도 반응 없는 화면에 멈춘다. 그 파일을 다시 받은 뒤 알아서 다시 연다 (세 번까지). */
+(function(){var k='reopen:'+location.pathname,on=false;
+window.reopenPage=function(src){if(on)return true;
+try{var a=(sessionStorage.getItem(k)||'0 0').split(' '),n=Date.now()-a[1]<120000?+a[0]:0;if(n>2)return false;sessionStorage.setItem(k,n+1+' '+Date.now())}catch(e){return false}
+var i=0;function go(){location.reload()}
+function get(){fetch(src,{cache:'reload'}).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(go,function(){++i<6?setTimeout(get,1000*i):go()})}
+setTimeout(function(){if(src&&window.fetch){get();setTimeout(go,40000)}else go()},800*(n+1));return on=true};
+addEventListener('error',function(e){var s=e.target;
+if(s&&s.tagName==='SCRIPT'&&document.readyState!=='complete'&&s.async===s.hasAttribute('async')&&(!s.src||s.src.indexOf(location.origin+'/')===0&&s.src.indexOf('/arcade/')<0)&&reopenPage(s.src))e.stopPropagation()},true)})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
 <style>html{touch-action:manipulation;touch-action:pan-x pan-y}</style>
 <script>
@@ -1901,6 +1910,36 @@ function parkCartAtGate(i) {
   if (hitsBox(cart.x, cart.z, .4)) { cart.x = g.x + g.fx * 2.2 - g.rx * 1.7; cart.z = g.z + g.fz * 2.2 - g.rz * 1.7; }
   cart.g.position.set(cart.x, 0, cart.z); cart.g.rotation.y = cart.dir;
 }
+// 안쪽 화면(미로·분배·파지)을 받다가 연결이 끊기면 까만 화면에 갇혔다. 준비됐다고 알려 올 때까지 알아서 다시 연다.
+// 느려도 들어오고 있는 동안은 그대로 둔다. 8초 동안 한 글자도 안 왔거나, 오다가 1분 동안 더 들어온 것이 없을 때만 다시 연다.
+// 아이폰은 안쪽 화면을 못 받아도 아무 신호를 주지 않아서 이렇게 직접 살펴야 한다.
+function keepFrame(frame) {
+  var tries = 0, timer = 0, done = false, lastPage = null, lastAmount = 0;
+  function wait(ms, then) { clearTimeout(timer); timer = setTimeout(then, ms); }
+  function page() { try { var d = frame.contentDocument; return d && d.URL !== 'about:blank' ? d : null; } catch (e) { return null; } }
+  function moved() {   // 페이지 글자 수 + 다 받은 딸린 파일 수가 늘었는지
+    var d = page(), n = 0, more;
+    if (d) { try { n = 1 + d.documentElement.textContent.length + d.defaultView.performance.getEntriesByType('resource').length; } catch (e) { n = 1; } }
+    more = !!d && (d !== lastPage || n > lastAmount);
+    lastPage = d; lastAmount = n; return more;
+  }
+  function look() {
+    if (moved()) wait(60000 + Math.min(4, tries) * 10000, look); else again();
+  }
+  function again() {
+    if (done || !frame.isConnected) { stop(); return; }
+    tries++; lastPage = null; lastAmount = 0;
+    try { frame.contentWindow.location.replace(frame.src); } catch (e) { frame.src = frame.src; }   // 뒤로 가기에 실패한 화면이 끼지 않게
+    wait(8000 * (1 + Math.min(4, tries)), look);
+  }
+  function stop() { done = true; clearTimeout(timer); window.removeEventListener('message', ready); }
+  function ready(e) {
+    if (e.source === frame.contentWindow && e.origin === location.origin && e.data && /^(maze|das|paji)-ready$/.test(e.data.type)) stop();
+  }
+  window.addEventListener('message', ready);
+  frame.addEventListener('load', function () { if (!done) wait(Math.min(8000, 2500 + tries * 1000), again); });
+  wait(8000, look);
+}
 function openMaze(i) {
   if (cart.g.visible && !cart.parked) { cart.parked = true; parkCartAtGate(i); }
   mazeFrom = i; state = 'maze'; resetPads();
@@ -1910,6 +1949,7 @@ function openMaze(i) {
   mazeFrame = document.createElement('iframe');
   mazeFrame.id = 'mazeFrame'; Floor3Locale.attr(mazeFrame, 'title', '공파렛트 야적장');
   mazeFrame.src = 'maze.html?day=' + DAY + '&pda=' + (pda ? 1 : 0) + '&v=8';
+  keepFrame(mazeFrame);
   document.body.appendChild(mazeFrame); mazeFrame.focus();
 }
 function closeMaze() {
@@ -2059,6 +2099,7 @@ function openDas(){
   dasFrame=document.createElement('iframe');
   dasFrame.id='dasFrame';Floor3Locale.attr(dasFrame, 'title', '분배 라인');dasFrame.allow='autoplay';
   dasFrame.src='das.html?shift=1&day='+DAY+'&left='+dasShift.left+'&phase='+dasShift.phase+'&v=tiers-locale1';
+  keepFrame(dasFrame);
   document.body.appendChild(dasFrame);dasFrame.focus();
 }
 function closeDas(){
@@ -6175,7 +6216,7 @@ function makeDeskFrame(){
   pajiFrame=document.createElement('iframe');
   pajiFrame.id='pajiShift';Floor3Locale.attr(pajiFrame, 'title', '파지 닌자');
   pajiFrame.allow='autoplay';
-  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&job='+(jackShift.active?'jack':dasShift.active?'das':'picking')+'&v=entrance-locale1';document.body.appendChild(pajiFrame);
+  pajiFrame.src='paji-ninja.html?shift=picking&day='+DAY+'&job='+(jackShift.active?'jack':dasShift.active?'das':'picking')+'&v=entrance-locale1';keepFrame(pajiFrame);document.body.appendChild(pajiFrame);
 }
 function openDesk(){
   state='paji';assignment.outside=false;
